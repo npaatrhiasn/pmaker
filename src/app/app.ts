@@ -827,7 +827,14 @@ export function mountApp(root: HTMLElement): void {
     selectSlide: (slideId) => selectSlide(slideId),
     applyStyle: (theme) => applyDeckStyle(theme),
     openStyleDialog: (opener) => styleDialog.open(opener),
-    showMessage
+    showMessage,
+    rules: () => session ? readDeckTheme(session.document).rules : undefined,
+    setRules: (rules) => {
+      if (!session) return;
+      writeDeckTheme(session.document, { ...readDeckTheme(session.document), rules });
+      markDirty("deck-rules");
+      renderPreview();
+    }
   });
 
   /** Local overlays: one block of a slide changed by the AI, the rest kept. */
@@ -2773,6 +2780,8 @@ export function mountApp(root: HTMLElement): void {
           ai: t("AI"),
           aiHelp: t("Change this block with AI"),
           selectParent: t("Select the containing element"),
+          smallerText: t("Smaller text"),
+          biggerText: t("Bigger text"),
           alignLeft: t("Align left"),
           alignCenter: t("Center horizontally"),
           alignRight: t("Align right"),

@@ -4249,3 +4249,40 @@ html[data-pmaker-theme="dark"] body {
 
 .html-export-notes { margin-top: 12px; align-items: flex-start; }
 .html-export-notes small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+
+
+/* Preview toolbar: labels give way to icons as the preview gets narrower */
+.preview-toolbar { min-width: 0; }
+.preview-toolbar-leading { min-width: 0; }
+.preview-toolbar-position { flex-wrap: nowrap; }
+.preview-show-all { flex: 0 0 auto; white-space: nowrap; }
+@container preview-pane (max-width: 1240px) {
+  .preview-toolbar-shortcuts { display: none; }
+  .preview-show-all { margin-left: 4px; padding: 0 7px; }
+  .preview-show-all span { display: none; }
+}
+@container preview-pane (max-width: 1020px) {
+  .preview-toolbar-leading .ai-prompt-trigger:not(.creation-trigger) { width: 33px; padding: 0; justify-content: center; }
+  .preview-toolbar-leading .ai-prompt-trigger:not(.creation-trigger) span { display: none; }
+  .preview-toolbar-position { gap: 6px; }
+}
+@container preview-pane (max-width: 780px) {
+  .preview-toolbar-leading .creation-trigger { width: 33px; padding: 0; justify-content: center; }
+  .preview-toolbar-leading .creation-trigger span { display: none; }
+  .preview-toolbar-divider, #preview-step-position, #preview-slide-position { display: none; }
+}
+
+/* Presentation rules (Style window and 3-step window) */
+.rules-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+.rules-field { display: grid; gap: 4px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.rules-field select, .rules-field textarea, .rules-input input { width: 100%; box-sizing: border-box; min-height: 32px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; }
+.rules-input { display: flex; align-items: center; gap: 6px; }
+.rules-input small { color: var(--subtle); font-size: 11px; }
+.rules-notes { grid-column: 1 / -1; }
+.rules-notes textarea { resize: vertical; }
+.style-rules-intro { margin: -4px 0 10px; color: var(--muted); font-size: 12px; }
+.creation-rules { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: var(--surface-soft); }
+.creation-rules summary { padding: 10px 0; font-size: 13px; font-weight: 700; cursor: pointer; }
+.creation-rules summary small { margin-left: 6px; color: var(--muted); font-weight: 500; }
+.creation-rules[open] { padding-bottom: 14px; }
+@media (max-width: 760px) { .rules-form { grid-template-columns: 1fr 1fr; } }

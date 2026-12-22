@@ -42,3 +42,33 @@ describe("phase 7 arrange", () => {
     expect(request.match(/\[title\]/g)).toHaveLength(1);
   });
 });
+
+import { readContainerStyles } from "../src/features/slide-blocks/block-edit";
+import { sanitizeRules, sanitizeTheme } from "../src/core/model/deck-theme";
+import { buildThemeCss, describeStyleSystem } from "../src/features/deck-style/theme-css";
+
+describe("presentation rules and free editing", () => {
+  it("frees the size and sets a text size that wins over the rules", () => {
+    const source = `<!doctype html><html><body><main><div data-pm-block="cards"><p style="flex:1">b</p></div></main></body></html>`;
+    const styles = readContainerStyles([
+      { path: [0, 0, 0], tag: "p", property: "font-size", value: "30px !important" },
+      { path: [0, 0, 0], tag: "p", property: "max-height", value: "none" },
+      { path: [0, 0, 0], tag: "p", property: "flex", value: "none" },
+      { path: [0, 0, 0], tag: "p", property: "color", value: "red" }
+    ]);
+    expect(styles).toHaveLength(3);
+    const out = applyBlockArrangement(source, "cards", { translateX: 0, translateY: 0, height: 300, styles })!;
+    const p = new DOMParser().parseFromString(out, "text/html").querySelector("p")!;
+    expect(p.style.getPropertyValue("font-size")).toBe("30px");
+    expect(p.style.getPropertyPriority("font-size")).toBe("important");
+    expect(p.style.maxHeight).toBe("none");
+  });
+  it("keeps valid rules and puts them in the CSS and the AI prompt", () => {
+    expect(sanitizeRules({ titleSize: "40", subtitleSize: 5, headingFont: "x;}" })).toEqual({ titleSize: 40 });
+    const theme = sanitizeTheme({ graphicStyle: "swiss", rules: { titleSize: 40, notes: "Une idée par slide" } });
+    expect(buildThemeCss(theme)).toContain("font-size: 40px !important");
+    const prompt = describeStyleSystem(theme);
+    expect(prompt).toContain("slide titles 40px");
+    expect(prompt).toContain("Une idée par slide");
+  });
+});

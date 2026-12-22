@@ -65,7 +65,14 @@ const CONTAINER_STYLES: Record<string, RegExp> = {
   "mask-image": /^none$/,
   contain: /^none$/,
   position: /^relative$/,
-  "z-index": /^\d{1,6}$/
+  "z-index": /^\d{1,6}$/,
+  // A size set by hand wins over flex, max sizes and aspect ratios.
+  flex: /^none$/,
+  "max-width": /^none$/,
+  "max-height": /^none$/,
+  "aspect-ratio": /^auto$/,
+  // A−/A+ on a text: wins over the presentation rules.
+  "font-size": /^\d{1,3}px !important$/
 };
 
 export function readContainerStyles(value: unknown): ContainerStyle[] {
@@ -113,16 +120,17 @@ export function applyBlockArrangement(source: string, blockId: string, change: B
   for (const style of change.styles ?? []) {
     let element: Element | undefined = parsed.body;
     for (const index of style.path) element = element?.children[index];
-    if (element?.localName === style.tag) (element as HTMLElement).style.setProperty(style.property, style.value);
+    if (element?.localName === style.tag) {
+      const important = style.value.endsWith(" !important");
+      (element as HTMLElement).style.setProperty(style.property, important ? style.value.slice(0, -11) : style.value, important ? "important" : "");
+    }
   }
   if (change.remove) {
     block.remove();
     return "<!doctype html>\n" + parsed.documentElement.outerHTML;
   }
   if (change.reset) {
-    block.style.removeProperty("translate");
-    block.style.removeProperty("width");
-    block.style.removeProperty("height");
+    for (const property of ["translate", "width", "height", "flex", "max-width", "max-height", "aspect-ratio"]) block.style.removeProperty(property);
   } else {
     const x = Math.round(change.translateX);
     const y = Math.round(change.translateY);

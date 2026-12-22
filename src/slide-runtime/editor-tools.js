@@ -279,8 +279,13 @@
   }
 
   var frameBox = el('div', { class: 'pm-ed-frame' });
-  var handle = el('div', { class: 'pm-ed-handle' });
+  var handle = el('div', { class: 'pm-ed-handle', 'data-handle': 'se' });
   frameBox.appendChild(handle);
+  // Width only, height only: every element can be sized freely in both directions.
+  var handleE = el('div', { class: 'pm-ed-handle pm-ed-handle-e', 'data-handle': 'e' });
+  var handleS = el('div', { class: 'pm-ed-handle pm-ed-handle-s', 'data-handle': 's' });
+  frameBox.appendChild(handleE);
+  frameBox.appendChild(handleS);
   var grip = el('div', { class: 'pm-ed-grip', title: LABELS.move || 'Drag to move' });
   frameBox.appendChild(grip);
   var hoverBox = el('div', { class: 'pm-ed-hover' });
@@ -314,6 +319,14 @@
     return button;
   }
   var parentButton = addTool('parent', LABELS.selectParent || 'Select the containing element');
+  function textTool(name, text, label) {
+    var button = el('button', { type: 'button', 'data-tool': name, title: label, 'aria-label': label });
+    button.textContent = text;
+    toolbar.appendChild(button);
+    return button;
+  }
+  var smallerButton = textTool('smaller', 'A\u2212', LABELS.smallerText || 'Smaller text');
+  var biggerButton = textTool('bigger', 'A+', LABELS.biggerText || 'Bigger text');
   addTool('add', LABELS.add || 'Add', true).setAttribute('aria-haspopup', 'true');
   addTool('motion', LABELS.motion || 'Animation', true).setAttribute('aria-haspopup', 'true');
   addTool('align', LABELS.align || 'Align', true).setAttribute('aria-haspopup', 'true');
@@ -494,6 +507,12 @@
   /** Outlines what a click would select. */
   function showHover(event) {
     var found = !idle() && !(event.target instanceof Element && event.target.closest('[data-pmaker-editor-ui]')) ? pick(event.clientX, event.clientY) : null;
+    // Inside the selection, outline what the next click selects: the part below.
+    if (found && found.element === selected) {
+      var under = visibleAt(event.clientX, event.clientY);
+      var part = under && selected.contains(under) && selected !== under ? partOf(selected, under) : null;
+      if (part) found = { element: part, scopes: scopes.concat([selected]) };
+    }
     hoverBox.style.display = found && found.element !== selected ? 'block' : 'none';
     if (!found) return;
     var rect = found.element.getBoundingClientRect();
@@ -511,7 +530,10 @@
     if (!visible) return;
     // Out of the way while the text is being typed or the element moved.
     toolbar.style.display = typing || (drag && drag.moved) ? 'none' : 'flex';
-    handle.style.display = editedText() ? 'none' : '';
+    handle.style.display = handleE.style.display = handleS.style.display = editedText() ? 'none' : '';
+    var hasText = Boolean(textIn(selected) || selected.querySelector('[data-pmaker-text-index]'));
+    smallerButton.style.display = biggerButton.style.display = hasText ? '' : 'none';
+    if (hasText) smallerButton.title = (LABELS.smallerText || 'Smaller text') + ' (' + Math.round(parseFloat(getComputedStyle(textIn(selected) || selected).fontSize)) + ' px)';
     replaceButton.style.display = mediaIn(selected) ? '' : 'none';
     resetButton.style.display = selected.style.translate || selected.style.width || selected.style.height ? '' : 'none';
     var rect = selected.getBoundingClientRect();
@@ -596,14 +618,31 @@
     if (kind === 'replace') { replaceMedia(mediaIn(selected)); return; }
     if (kind === 'ai') { post({ type: 'pmaker:block-ai', blockId: blockOf(selected).getAttribute('data-pm-block') }); return; }
     if (kind === 'remove') { removeSelected(); return; }
+    if (kind === 'smaller' || kind === 'bigger') { resizeText(kind === 'bigger' ? 1 : -1); return; }
     if (kind === 'reset') {
-      selected.style.translate = '';
-      selected.style.width = '';
-      selected.style.height = '';
+      ['translate', 'width', 'height', 'flex', 'max-width', 'max-height', 'aspect-ratio'].forEach(function (property) { selected.style.removeProperty(property); });
       commit(selected, { reset: true });
       showSelection();
     }
   });
+
+  /** A−/A+: the size is written on the element, and wins over the presentation rules. */
+  function resizeText(direction) {
+    var target = selected;
+    var current = parseFloat(getComputedStyle(target).fontSize) || 16;
+    var step = current >= 40 ? 4 : 2;
+    var next = Math.max(8, Math.min(200, Math.round(current + direction * step)));
+    target.style.setProperty('font-size', next + 'px', 'important');
+    commit(target, { styles: [{ path: pathInBlock(target, document.body), tag: target.localName, property: 'font-size', value: next + 'px !important' }] });
+    showSelection();
+  }
+  /** A size set by hand wins over flex, max sizes and aspect ratios. */
+  function freeSize(element) {
+    adjust(element, 'flex', 'none');
+    adjust(element, 'max-width', 'none');
+    adjust(element, 'max-height', 'none');
+    adjust(element, 'aspect-ratio', 'auto');
+  }
 
   function align(kind) {
     var rect = selected.getBoundingClientRect();
@@ -677,6 +716,7 @@
     stopPlaying();
     if (usesControl(target)) return;
     var resizing = Boolean(target.closest('.pm-ed-handle'));
+    var axes = resizing ? target.closest('.pm-ed-handle').getAttribute('data-handle') : '';
     var gripped = Boolean(target.closest('.pm-ed-grip'));
     event.preventDefault();
     event.stopPropagation();
@@ -706,6 +746,8 @@
     drag = {
       block: block,
       resizing: resizing,
+      resizeX: axes === 'se' || axes === 'e',
+      resizeY: axes === 'se' || axes === 's',
       gripped: gripped,
       startX: event.clientX,
       startY: event.clientY,
@@ -731,14 +773,18 @@
     imageChip.style.display = 'none';
     guideX.style.display = guideY.style.display = 'none';
     if (drag.resizing) {
-      var width = Math.max(24, drag.rect.width + dx);
-      var height = Math.max(16, drag.rect.height + dy);
-      var snapW = nearest([drag.rect.left + width], drag.lines.xs);
-      if (snapW && !event.altKey) { width += snapW.delta; showGuide(guideX, snapW.line, true); }
-      var snapH = nearest([drag.rect.top + height], drag.lines.ys);
-      if (snapH && !event.altKey) { height += snapH.delta; showGuide(guideY, snapH.line, false); }
-      drag.block.style.width = Math.round(width) + 'px';
-      drag.block.style.height = Math.round(height) + 'px';
+      if (drag.resizeX) {
+        var width = Math.max(16, drag.rect.width + dx);
+        var snapW = nearest([drag.rect.left + width], drag.lines.xs);
+        if (snapW && !event.altKey) { width += snapW.delta; showGuide(guideX, snapW.line, true); }
+        drag.block.style.width = Math.round(width) + 'px';
+      }
+      if (drag.resizeY) {
+        var height = Math.max(12, drag.rect.height + dy);
+        var snapH = nearest([drag.rect.top + height], drag.lines.ys);
+        if (snapH && !event.altKey) { height += snapH.delta; showGuide(guideY, snapH.line, false); }
+        drag.block.style.height = Math.round(height) + 'px';
+      }
     } else {
       var left = drag.rect.left + dx;
       var top = drag.rect.top + dy;
@@ -751,6 +797,7 @@
       drag.block.style.translate = Math.round(drag.translate.x + dx) + 'px ' + Math.round(drag.translate.y + dy) + 'px';
     }
     restoreAdjusted();
+    if (drag.resizing) freeSize(drag.block);
     keepVisible(drag.block, drag.hidden);
     showSelection();
   }, true);
@@ -772,17 +819,19 @@
       adjusted = [];
     }
     else if (!finished.resizing && !finished.gripped) {
-      var text = textIn(selected, finished.startX, finished.startY);
-      if (text) { editText(text, { x: finished.startX, y: finished.startY }); return; }
-      var now = performance.now();
-      if (finished.wasSelected && selected.localName === 'video') {
+      // Outside in: the first click selects the outermost element, each new click
+      // on it selects the element below the pointer, down to the text itself,
+      // which a last click opens for writing.
+      if (!finished.wasSelected) return;
+      if (selected.localName === 'video') {
         if (selected.paused) selected.play().catch(function () {}); else selected.pause();
         return;
       }
-      // Click on what is already selected: takes the part under the pointer.
-      // A quick double-click goes down one level only.
-      if (finished.wasSelected && now - drilledAt > 500 && !drill(finished.startX, finished.startY) &&
-        isEmptySpot(finished.startX, finished.startY)) deselect();
+      if (performance.now() - drilledAt <= 250) return;
+      if (drill(finished.startX, finished.startY)) return;
+      var text = textIn(selected, finished.startX, finished.startY);
+      if (text) { editText(text, { x: finished.startX, y: finished.startY }); return; }
+      if (isEmptySpot(finished.startX, finished.startY)) deselect();
     }
   }, true);
 

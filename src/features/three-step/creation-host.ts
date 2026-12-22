@@ -1,3 +1,4 @@
+import type { DeckRules } from "../../core/model/deck-theme";
 import type { PmakerDocument } from "../../core/model/pmaker-document";
 import type { DeckTheme } from "../../core/model/deck-theme";
 import type { AiGenerator } from "../../core/ports/ai-generator";
@@ -33,4 +34,7 @@ export interface CreationHost {
   /** Opens the complete Style window; the creation window refreshes when it closes. */
   openStyleDialog(opener: HTMLElement): void;
   showMessage(text: string, kind: "success" | "error"): void;
+  /** Presentation rules (theme.json). */
+  rules(): DeckRules | undefined;
+  setRules(rules: DeckRules | undefined): void;
 }

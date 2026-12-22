@@ -1,3 +1,4 @@
+import { bindRulesForm, rulesFormHtml, rulesSummary } from "../deck-style/rules-form";
 import { readDeckContent, writeDeckContent, type SlideContentFields } from "../../core/model/deck-content";
 import { applyTranslations, i18nAttr, i18nText, t } from "../../i18n/i18n";
 import { createStandaloneSlideDocument } from "../../adapters/preview/slide-preview-document";
@@ -87,6 +88,10 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
         </button>
         <div class="creation-panel" hidden></div>
       </div>
+      <details class="creation-rules">
+        <summary><span ${i18nText("Presentation rules")}></span> <small class="creation-rules-summary"></small></summary>
+        <div class="creation-rules-form"></div>
+      </details>
       <p class="creation-status" role="status" aria-live="polite"></p>
       <div class="creation-body"></div>
     </div>
@@ -104,6 +109,25 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
   const optionButtons = dialog.querySelectorAll<HTMLButtonElement>(".creation-option");
   /** Which options are unfolded under the bar (over the content, so it keeps its room). */
   let openPanel: "style" | "animation" | undefined;
+
+  const rulesBox = dialog.querySelector<HTMLDetailsElement>(".creation-rules")!;
+  const rulesSummaryText = dialog.querySelector<HTMLElement>(".creation-rules-summary")!;
+  let rulesTimer: number | undefined;
+  /** Presentation rules, set before generating (sizes, fonts, rules for the AI). */
+  function renderRules(): void {
+    const form = dialog.querySelector<HTMLElement>(".creation-rules-form")!;
+    const rules = host.rules();
+    form.innerHTML = rulesFormHtml();
+    applyTranslations(form);
+    rulesSummaryText.textContent = rulesSummary(rules);
+    // Open by default on a new presentation, so the rules are set first.
+    rulesBox.open = !rules && listCreationSlides(host.document()!).length === 0;
+    bindRulesForm(form, rules, (next) => {
+      rulesSummaryText.textContent = rulesSummary(next);
+      window.clearTimeout(rulesTimer);
+      rulesTimer = window.setTimeout(() => host.setRules(next), 350);
+    });
+  }
 
   function renderOptions(): void {
     const theme = readDeckTheme(host.document()!);
@@ -853,6 +877,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       setStatus("");
       setPanel(undefined);
       render();
+      renderRules();
       if (!dialog.open) dialog.showModal();
     },
     close() {

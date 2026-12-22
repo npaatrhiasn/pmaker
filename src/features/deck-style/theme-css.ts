@@ -1,4 +1,4 @@
-import type { BuiltInStyleId, DeckPalette, DeckTheme } from "../../core/model/deck-theme";
+import type { BuiltInStyleId, DeckPalette, DeckRules, DeckTheme } from "../../core/model/deck-theme";
 
 /**
  * The component catalog and the CSS of a theme. Injected first in every
@@ -197,7 +197,40 @@ export function buildThemeCss(theme: DeckTheme): string {
 .pm-accent { color: var(--pm-accent); }
 .pm-accent-2 { color: var(--pm-accent-2); }
 ${s.extra(p)}
+${rulesCss(theme.rules)}
 ${MOTION_KIT_CSS}`;
+}
+
+/** The presentation rules win over the graphic style (sizes in slide pixels). */
+function rulesCss(rules: DeckRules | undefined): string {
+  if (!rules) return "";
+  const lines: string[] = ["/* Presentation rules */"];
+  if (rules.headingFont || rules.bodyFont) {
+    lines.push(`:root { ${rules.headingFont ? `--pm-font-heading: ${rules.headingFont};` : ""} ${rules.bodyFont ? `--pm-font-body: ${rules.bodyFont};` : ""} }`);
+  }
+  // !important: the rules win over each slide's own CSS. A size set by hand on
+  // one text (A−/A+ in the preview) is written inline with !important and wins.
+  if (rules.titleSize) lines.push(`:is(.pm-title, .pm-title-xl, h1, [class~="title"], [class~="slide-title"]) { font-size: ${rules.titleSize}px !important; }`);
+  if (rules.subtitleSize) lines.push(`:is(.pm-subtitle, h1 + p, [class~="subtitle"], [class~="slide-subtitle"]) { font-size: ${rules.subtitleSize}px !important; }`);
+  if (rules.bodySize) lines.push(`:is(.pm-text, .pm-list > li) { font-size: ${rules.bodySize}px !important; }`);
+  if (rules.headingFont) lines.push(`:is(h1, h2, h3, .pm-title, .pm-title-xl, [class~="title"]) { font-family: ${rules.headingFont} !important; }`);
+  if (rules.bodyFont) lines.push(`:is(.pm-slide, body) { font-family: ${rules.bodyFont} !important; }`);
+  return lines.join("\n");
+}
+
+/** The rules as mandatory instructions for the AI. */
+export function describeRules(rules: DeckRules | undefined): string {
+  if (!rules) return "";
+  const parts: string[] = [];
+  if (rules.titleSize) parts.push(`slide titles ${rules.titleSize}px (use .pm-title, never another size for titles)`);
+  if (rules.subtitleSize) parts.push(`subtitles ${rules.subtitleSize}px (.pm-subtitle)`);
+  if (rules.bodySize) parts.push(`body text ${rules.bodySize}px (.pm-text, .pm-list)`);
+  if (rules.headingFont) parts.push(`heading font ${rules.headingFont}`);
+  if (rules.bodyFont) parts.push(`body font ${rules.bodyFont}`);
+  const lines: string[] = [];
+  if (parts.length) lines.push("PRESENTATION RULES set by the user (mandatory on every slide; the theme already applies them, do not override them in your CSS): " + parts.join("; ") + ".");
+  if (rules.notes) lines.push("The user's own rules for the whole presentation (mandatory):\n" + rules.notes);
+  return lines.join("\n");
 }
 
 /**
@@ -287,6 +320,7 @@ export function describeStyleSystem(theme: DeckTheme): string {
     "ANIMATION KIT (pure CSS, already in the theme; combine classes freely):",
     ...MOTION_KIT.map((entry) => `- .${entry.name}: ${entry.use}`),
     "Each animated illustration or animated group is its own block, with an id starting with anim- (data-pm-block=\"anim-orbit\", \"anim-flow\"…) so it can be changed on its own. If you write your own @keyframes, name them after the block (e.g. @keyframes anim-orbit-spin) and animate only transform, opacity, filter, offset-distance or stroke properties.",
+    describeRules(theme.rules),
     "Step reveals (data-step) already animate with a soft rise and blur: never put pm-anim-* classes on the data-step element itself, put them on its children."
   ].join("\n");
 }

@@ -13,6 +13,7 @@ import {
 import { readStyleBundle, STYLE_FILE_EXTENSION, writeStyleFile, type StyleBundle } from "../../core/model/style-file";
 import type { PmakerDocument } from "../../core/model/pmaker-document";
 import { createStandaloneSlideDocument } from "../../adapters/preview/slide-preview-document";
+import { bindRulesForm, rulesFormHtml } from "./rules-form";
 import { applyTranslations, i18nAttr, i18nText, t, type MessageKey } from "../../i18n/i18n";
 import type { AiTaskContext } from "../three-step/creation-host";
 import { customStyleCard, customStyles, graphicStyleName, sameCustomStyle, STYLE_TEXT } from "./style-picker";
@@ -100,6 +101,11 @@ export function mountStyleDialog(appHost: HTMLElement, host: StyleDialogHost): S
             <div class="style-palettes"></div>
             <div class="style-colors"></div>
             <ul class="style-contrast"></ul>
+          </section>
+          <section class="style-rules-section">
+            <h3 ${i18nText("Presentation rules")}></h3>
+            <p class="style-rules-intro" ${i18nText("Sizes and fonts applied to every slide, and rules the AI must follow.")}></p>
+            <div class="style-rules"></div>
           </section>
           <section class="style-ai">
             <h3 ${i18nText("Create with AI")}></h3>
@@ -445,6 +451,12 @@ export function mountStyleDialog(appHost: HTMLElement, host: StyleDialogHost): S
       if (!document) return;
       returnFocus = opener;
       draft = readDeckTheme(document);
+      const rulesHost = dialog.querySelector<HTMLElement>(".style-rules")!;
+      rulesHost.innerHTML = rulesFormHtml();
+      bindRulesForm(rulesHost, draft.rules, (rules) => {
+        draft = { ...draft, rules };
+        schedulePreview();
+      });
       // Styles of this presentation + those created in other presentations on this computer.
       saved = [];
       for (const entry of [...loadSavedStyles(), ...(draft.savedStyles ?? [])].reverse()) saved = rememberStyle(saved, entry);

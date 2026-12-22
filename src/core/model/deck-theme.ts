@@ -33,6 +33,61 @@ export interface DeckTheme {
   palette: DeckPalette;
   /** Styles created by the user or the AI, kept so they can be chosen again. */
   savedStyles?: SavedStyle[];
+  /** Rules for the whole presentation, set by the user (sizes, fonts, free rules). */
+  rules?: DeckRules;
+}
+
+/**
+ * Presentation-wide rules. Sizes are in slide pixels (1280×720). Empty
+ * values keep the graphic style's defaults. Every slide follows them
+ * through the theme CSS, and the AI receives them as mandatory rules.
+ */
+export interface DeckRules {
+  titleSize?: number;
+  subtitleSize?: number;
+  bodySize?: number;
+  headingFont?: string;
+  bodyFont?: string;
+  /** Free rules for the AI, one per line (e.g. "one idea per slide"). */
+  notes?: string;
+}
+
+/** Fonts offered in the rules (system fonts: they work offline, in the exported file too). */
+export const RULE_FONTS: ReadonlyArray<{ label: string; stack: string }> = [
+  { label: "Inter / Segoe UI", stack: 'Inter, "Segoe UI", system-ui, sans-serif' },
+  { label: "Arial", stack: "Arial, Helvetica, sans-serif" },
+  { label: "Verdana", stack: "Verdana, Geneva, sans-serif" },
+  { label: "Trebuchet MS", stack: '"Trebuchet MS", "Segoe UI", sans-serif' },
+  { label: "Calibri", stack: 'Calibri, Carlito, "Segoe UI", sans-serif' },
+  { label: "Georgia", stack: 'Georgia, "Times New Roman", serif' },
+  { label: "Garamond", stack: 'Garamond, "EB Garamond", Georgia, serif' },
+  { label: "Times New Roman", stack: '"Times New Roman", Times, serif' },
+  { label: "Arial Black", stack: '"Arial Black", "Helvetica Neue", Arial, sans-serif' },
+  { label: "Consolas", stack: 'Consolas, "Cascadia Mono", Menlo, monospace' }
+];
+
+export function sanitizeRules(value: unknown): DeckRules | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  const rules: DeckRules = {};
+  const size = (raw: unknown, min: number, max: number) => {
+    const number = typeof raw === "number" ? raw : Number(raw);
+    return Number.isFinite(number) && number >= min && number <= max ? Math.round(number) : undefined;
+  };
+  const font = (raw: unknown) => typeof raw === "string" && raw.trim() && !/[;{}<>]/.test(raw) ? raw.trim().slice(0, 160) : undefined;
+  const titleSize = size(record.titleSize, 16, 160);
+  const subtitleSize = size(record.subtitleSize, 10, 120);
+  const bodySize = size(record.bodySize, 10, 80);
+  const headingFont = font(record.headingFont);
+  const bodyFont = font(record.bodyFont);
+  const notes = typeof record.notes === "string" && record.notes.trim() ? record.notes.trim().slice(0, 2000) : undefined;
+  if (titleSize) rules.titleSize = titleSize;
+  if (subtitleSize) rules.subtitleSize = subtitleSize;
+  if (bodySize) rules.bodySize = bodySize;
+  if (headingFont) rules.headingFont = headingFont;
+  if (bodyFont) rules.bodyFont = bodyFont;
+  if (notes) rules.notes = notes;
+  return Object.keys(rules).length ? rules : undefined;
 }
 
 export interface SavedStyle {
@@ -116,6 +171,8 @@ export function sanitizeTheme(value: unknown): DeckTheme {
     }
     if (saved.length) theme.savedStyles = saved;
   }
+  const rules = sanitizeRules(record.rules);
+  if (rules) theme.rules = rules;
   return theme;
 }
 

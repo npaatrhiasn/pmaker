@@ -689,6 +689,24 @@ export const messages = {
   "Changes applied. Ctrl+Z to go back.": { fr: "Modifications appliquées. Ctrl+Z pour revenir en arrière.", it: "Modifiche applicate. Ctrl+Z per tornare indietro." },
   "Claude is applying your annotations in the background…": { fr: "Claude applique vos annotations en arrière-plan…", it: "Claude sta applicando le vostre annotazioni in background…" },
   "How it works": { fr: "Comment ça marche", it: "Come funziona" },
+  "Bigger text": { fr: "Texte plus grand", it: "Testo più grande" },
+  "Smaller text": { fr: "Texte plus petit", it: "Testo più piccolo" },
+  "Default": { fr: "Par défaut", it: "Predefinito" },
+  "Graphic style defaults": { fr: "Valeurs du style graphique", it: "Valori dello stile grafico" },
+  "Graphic style font": { fr: "Police du style graphique", it: "Font dello stile grafico" },
+  "Other rules for the AI (one per line)": { fr: "Autres règles pour l'IA (une par ligne)", it: "Altre regole per l'IA (una per riga)" },
+  "Presentation rules": { fr: "Règles de la présentation", it: "Regole della presentazione" },
+  "Select the parent (Esc)": { fr: "Sélectionner le parent (Échap)", it: "Selezionare il genitore (Esc)" },
+  "Sizes and fonts applied to every slide, and rules the AI must follow.": { fr: "Tailles et polices appliquées à toutes les slides, et règles que l'IA doit suivre.", it: "Dimensioni e font applicati a tutte le slide, e regole che l'IA deve seguire." },
+  "Subtitle size": { fr: "Taille des sous-titres", it: "Dimensione dei sottotitoli" },
+  "Text font": { fr: "Police du texte", it: "Font del testo" },
+  "Title font": { fr: "Police des titres", it: "Font dei titoli" },
+  "Title size": { fr: "Taille des titres", it: "Dimensione dei titoli" },
+  "e.g. One idea per slide. Never more than 4 bullet points. Always cite the source of figures.": { fr: "ex. : Une idée par slide. Jamais plus de 4 puces. Toujours citer la source des chiffres.", it: "es. Un'idea per slide. Mai più di 4 punti elenco. Citare sempre la fonte dei dati." },
+  "subtitles {size} px": { fr: "sous-titres {size} px", it: "sottotitoli {size} px" },
+  "text {size} px": { fr: "texte {size} px", it: "testo {size} px" },
+  "titles {size} px": { fr: "titres {size} px", it: "titoli {size} px" },
+  "{count} rule(s) for the AI": { fr: "{count} règle(s) pour l'IA", it: "{count} regola/e per l'IA" }
 } as const satisfies Record<string, { fr: string; it: string }>;
 
 export type MessageKey = keyof typeof messages;
