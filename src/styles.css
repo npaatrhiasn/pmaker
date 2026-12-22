@@ -4261,15 +4261,15 @@ html[data-pmaker-theme="dark"] body {
   .preview-show-all { margin-left: 4px; padding: 0 7px; }
   .preview-show-all span { display: none; }
 }
-@container preview-pane (max-width: 1020px) {
+@container preview-pane (max-width: 760px) {
   .preview-toolbar-leading .ai-prompt-trigger:not(.creation-trigger) { width: 33px; padding: 0; justify-content: center; }
   .preview-toolbar-leading .ai-prompt-trigger:not(.creation-trigger) span { display: none; }
-  .preview-toolbar-position { gap: 6px; }
-}
-@container preview-pane (max-width: 780px) {
-  .preview-toolbar-leading .creation-trigger { width: 33px; padding: 0; justify-content: center; }
-  .preview-toolbar-leading .creation-trigger span { display: none; }
   .preview-toolbar-divider, #preview-step-position, #preview-slide-position { display: none; }
+}
+/* The main action keeps its label: there is room for it now that the bar is short. */
+@container preview-pane (max-width: 620px) {
+  .preview-toolbar-leading .creation-trigger { width: auto; padding: 0 10px; }
+  .preview-toolbar-leading .creation-trigger span { display: inline; }
 }
 
 /* Presentation rules (Style window and 3-step window) */
@@ -4286,3 +4286,37 @@ html[data-pmaker-theme="dark"] body {
 .creation-rules summary small { margin-left: 6px; color: var(--muted); font-weight: 500; }
 .creation-rules[open] { padding-bottom: 14px; }
 @media (max-width: 760px) { .rules-form { grid-template-columns: 1fr 1fr; } }
+
+/* Menus of the top bar (File) and of the preview bar (+) */
+.pm-menu { position: relative; display: inline-flex; flex: 0 0 auto; }
+.pm-menu-caret { width: 14px; height: 14px; margin-left: -2px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .6; }
+.pm-menu-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; display: grid; min-width: 230px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 14px 34px rgba(15, 23, 42, .18); }
+.pm-menu-panel[hidden] { display: none; }
+.pm-menu-item { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 550; text-align: left; white-space: nowrap; cursor: pointer; }
+.pm-menu-item svg { width: 17px; height: 17px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.pm-menu-item span { flex: 1; }
+.pm-menu-item kbd { color: var(--subtle); font: inherit; font-size: 11px; }
+.pm-menu-item:hover:not(:disabled), .pm-menu-item:focus-visible { background: var(--surface-muted, rgba(15, 23, 42, .06)); outline: none; }
+.pm-menu-item:disabled { opacity: .45; cursor: default; }
+.pm-menu-item[aria-pressed="true"]::after { content: "✓"; color: var(--accent, #0f766e); font-weight: 700; }
+.pm-menu-separator { height: 1px; margin: 4px 6px; background: var(--line); }
+/* A tool of the + menu that is on (Show all, Annotate) shows a dot on the + button. */
+.more-menu:has([aria-pressed="true"]) .pm-menu-trigger { position: relative; }
+.more-menu:has([aria-pressed="true"]) .pm-menu-trigger::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent, #0f766e); }
+.more-menu .pm-menu-trigger { width: 33px; padding: 0; justify-content: center; }
+.file-menu .pm-menu-trigger, .export-html-button { flex: 0 0 auto; }
+
+/* Quick start of a new presentation */
+.quick-start-dialog { width: min(760px, calc(100vw - 32px)); }
+.quick-start-dialog .presenter-dialog-form { max-height: calc(100vh - 48px); overflow: auto; }
+.quick-start-section { display: grid; gap: 8px; margin-top: 16px; }
+.quick-start-section h3 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+/* With only two file buttons left, the header keeps their labels. */
+@media (min-width: 761px) {
+  .file-menu .file-action-button, .export-html-button.file-action-button { width: auto; min-width: 0; padding: 0 11px; gap: 6px; }
+  .file-menu .file-action-label, .export-html-button .file-action-label { display: inline; }
+}
+.pm-menu-panel .pm-menu-item kbd { display: inline; }
+.presenter-dialog.quick-start-dialog { width: min(860px, calc(100vw - 32px)); max-width: none; }
+.quick-start-style .style-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.quick-start-style .style-palettes { grid-template-columns: repeat(8, minmax(0, 1fr)); }

@@ -706,7 +706,22 @@ export const messages = {
   "subtitles {size} px": { fr: "sous-titres {size} px", it: "sottotitoli {size} px" },
   "text {size} px": { fr: "texte {size} px", it: "testo {size} px" },
   "titles {size} px": { fr: "titres {size} px", it: "titoli {size} px" },
-  "{count} rule(s) for the AI": { fr: "{count} règle(s) pour l'IA", it: "{count} regola/e per l'IA" }
+  "{count} rule(s) for the AI": { fr: "{count} règle(s) pour l'IA", it: "{count} regola/e per l'IA" },
+  "Add a block": { fr: "Ajouter un bloc", it: "Aggiungi un blocco" },
+  "Background colour": { fr: "Couleur de fond", it: "Colore di sfondo" },
+  "Colour": { fr: "Couleur", it: "Colore" },
+  "Default colour": { fr: "Couleur d'origine", it: "Colore originale" },
+  "Everything is already set to good values: change what you like, or create right away. All of it stays editable in Style.": { fr: "Tout est déjà réglé sur de bonnes valeurs : changez ce que vous voulez, ou créez tout de suite. Tout reste modifiable dans Style.", it: "È già tutto impostato su buoni valori: cambiate ciò che volete, o create subito. Tutto resta modificabile in Stile." },
+  "Export (HTML)": { fr: "Exporter (HTML)", it: "Esporta (HTML)" },
+  "File": { fr: "Fichier", it: "File" },
+  "More tools": { fr: "Plus d'outils", it: "Altri strumenti" },
+  "Open…": { fr: "Ouvrir…", it: "Apri…" },
+  "Other colour": { fr: "Autre couleur", it: "Altro colore" },
+  "QUICK START": { fr: "DÉMARRAGE RAPIDE", it: "AVVIO RAPIDO" },
+  "Save a copy (.pmaker)": { fr: "Enregistrer une copie (.pmaker)", it: "Salva una copia (.pmaker)" },
+  "Style and colours": { fr: "Style et couleurs", it: "Stile e colori" },
+  "Text colour": { fr: "Couleur du texte", it: "Colore del testo" },
+  "When this element appears": { fr: "Quand cet élément apparaît", it: "Quando appare questo elemento" }
 } as const satisfies Record<string, { fr: string; it: string }>;
 
 export type MessageKey = keyof typeof messages;

@@ -294,7 +294,7 @@
   var guideY = el('div', { class: 'pm-ed-guide pm-ed-guide-y' });
   var ICONS = {
     text: 'M5 7V5h14v2M12 5v14M9 19h6', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01', video: 'M4 5h16v14H4zM10 9l5 3-5 3z',
-    parent: 'M18 18 7 7M7 14V7h7', add: 'M12 5v14M5 12h14', motion: 'M13 3 5 14h6l-1 7 8-11h-6z',
+    parent: 'M18 18 7 7M7 14V7h7', step: 'M4 18h5v-5h5V8h6', color: 'M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3Z', add: 'M12 5v14M5 12h14', motion: 'M13 3 5 14h6l-1 7 8-11h-6z',
     left: 'M4 4v16M8 8h12M8 16h7', center: 'M12 4v16M5 8h14M8 16h8', right: 'M20 4v16M4 8h12M9 16h7',
     top: 'M4 4h16M8 8v12M16 8v7', middle: 'M4 12h16M8 5v14M16 8v8', bottom: 'M4 20h16M8 4v12M16 9v7',
     close: 'M6 6l12 12M18 6L6 18', replace: 'M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4', ai: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', reset: 'M4 5v5h5M4.6 10A8 8 0 1 1 4 14', remove: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'
@@ -327,9 +327,9 @@
   }
   var smallerButton = textTool('smaller', 'A\u2212', LABELS.smallerText || 'Smaller text');
   var biggerButton = textTool('bigger', 'A+', LABELS.biggerText || 'Bigger text');
-  addTool('add', LABELS.add || 'Add', true).setAttribute('aria-haspopup', 'true');
-  addTool('motion', LABELS.motion || 'Animation', true).setAttribute('aria-haspopup', 'true');
-  addTool('align', LABELS.align || 'Align', true).setAttribute('aria-haspopup', 'true');
+  addTool('step', LABELS.step || 'Step', true, LABELS.stepHelp || 'When this element appears').setAttribute('aria-haspopup', 'true');
+  addTool('color', LABELS.color || 'Colour', true).setAttribute('aria-haspopup', 'true');
+  addTool('add', LABELS.add || 'Add').setAttribute('aria-haspopup', 'true');
   var replaceButton = addTool('replace', LABELS.replace || 'Replace', true);
   addTool('ai', LABELS.ai || 'AI', true, LABELS.aiHelp || 'Change this block with AI');
   var resetButton = addTool('reset', LABELS.resetPosition || 'Reset position and size');
@@ -379,18 +379,7 @@
       });
       return 2;
     },
-    motion: function () {
-      var current = selected.getAttribute('data-pm-motion') || (ownAnimation(selected) ? '' : 'none');
-      var choose = function (value) { return function () { setMotion(value); openMenu('motion'); }; };
-      addTitle(LABELS.motionEffect || 'Effect');
-      [['none', LABELS.motionNone || 'None'], ['fade', LABELS.motionFade || 'Fade in'], ['rise', LABELS.motionRise || 'Rise'],
-        ['zoom', LABELS.motionZoom || 'Zoom in'], ['left', LABELS.motionLeft || 'From the left'], ['right', LABELS.motionRight || 'From the right'],
-        ['float', LABELS.motionFloat || 'Float (continuous)'], ['pulse', LABELS.motionPulse || 'Pulse (continuous)']].forEach(function (entry) {
-        // Growing around the origin of the drawing would throw such a part away.
-        if (/zoom|pulse/.test(entry[0]) && isSvgPart(selected) && selected.hasAttribute('transform')) return;
-        addChoice(entry[1], '', current === entry[0], choose(entry[0]));
-      });
-      addTitle(LABELS.motionWhen || 'Appears');
+    step: function () {
       var steps = stepValues();
       var step = selected.hasAttribute('data-step') ? parseFloat(selected.getAttribute('data-step')) || 0 : null;
       var alone = step !== null && document.querySelectorAll('[data-step="' + selected.getAttribute('data-step') + '"]').length === 1;
@@ -403,9 +392,42 @@
           setStep(Math.floor(steps.length ? steps[steps.length - 1] : 0) + 1);
         });
       }
-      return 2;
+      return 1;
+    },
+    color: function () {
+      var property = colorProperty(selected);
+      addTitle(property === 'color' ? (LABELS.textColor || 'Text colour') : (LABELS.backgroundColor || 'Background colour'));
+      var row = el('div', { class: 'pm-ed-swatches' });
+      COLORS.forEach(function (value) {
+        var swatch = el('button', { type: 'button', class: 'pm-ed-swatch', title: value, 'aria-label': value });
+        swatch.style.background = value;
+        swatch.addEventListener('click', function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (selected) setColor(value);
+        });
+        row.appendChild(swatch);
+      });
+      var custom = el('input', { type: 'color', class: 'pm-ed-swatch pm-ed-color-input', title: LABELS.otherColor || 'Other colour' });
+      custom.addEventListener('input', function () { if (selected) setColor(custom.value); });
+      row.appendChild(custom);
+      menu.appendChild(row);
+      addChoice(LABELS.defaultColor || 'Default colour', '', null, function () { setColor(''); });
+      return 1;
     }
   };
+  var COLORS = ['var(--pm-text)', 'var(--pm-accent)', 'var(--pm-muted)', 'var(--pm-surface)', 'var(--pm-bg)', '#ffffff', '#111111', '#e5484d', '#f5a524', '#30a46c', '#0090ff', '#8e4ec6'];
+  /** A text takes a text colour, any other element a background colour. */
+  function colorProperty(element) {
+    return textIn(element) === element || element.hasAttribute('data-pmaker-text-index') ? 'color' : 'background-color';
+  }
+  function setColor(value) {
+    var target = selected;
+    var property = colorProperty(target);
+    if (value) target.style.setProperty(property, value); else target.style.removeProperty(property);
+    commit(target, { styles: [{ path: pathInBlock(target, document.body), tag: target.localName, property: property, value: value }] });
+    showSelection();
+  }
   function openMenu(name) {
     closeMenu();
     openedMenu = name;
@@ -531,9 +553,10 @@
     // Out of the way while the text is being typed or the element moved.
     toolbar.style.display = typing || (drag && drag.moved) ? 'none' : 'flex';
     handle.style.display = handleE.style.display = handleS.style.display = editedText() ? 'none' : '';
-    var hasText = Boolean(textIn(selected) || selected.querySelector('[data-pmaker-text-index]'));
+    // Only when the selection is itself a text, not a block that holds one.
+    var hasText = textIn(selected) === selected || selected.hasAttribute('data-pmaker-text-index');
     smallerButton.style.display = biggerButton.style.display = hasText ? '' : 'none';
-    if (hasText) smallerButton.title = (LABELS.smallerText || 'Smaller text') + ' (' + Math.round(parseFloat(getComputedStyle(textIn(selected) || selected).fontSize)) + ' px)';
+    if (hasText) smallerButton.title = (LABELS.smallerText || 'Smaller text') + ' (' + Math.round(parseFloat(getComputedStyle(selected).fontSize)) + ' px)';
     replaceButton.style.display = mediaIn(selected) ? '' : 'none';
     resetButton.style.display = selected.style.translate || selected.style.width || selected.style.height ? '' : 'none';
     var rect = selected.getBoundingClientRect();

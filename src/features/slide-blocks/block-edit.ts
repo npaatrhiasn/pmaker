@@ -72,7 +72,10 @@ const CONTAINER_STYLES: Record<string, RegExp> = {
   "max-height": /^none$/,
   "aspect-ratio": /^auto$/,
   // A−/A+ on a text: wins over the presentation rules.
-  "font-size": /^\d{1,3}px !important$/
+  "font-size": /^\d{1,3}px !important$/,
+  // Colour menu of the block toolbar; empty = back to the slide's colour.
+  color: /^(|#[0-9a-fA-F]{3,8}|var\(--pm-[a-z-]+\))$/,
+  "background-color": /^(|#[0-9a-fA-F]{3,8}|var\(--pm-[a-z-]+\))$/
 };
 
 export function readContainerStyles(value: unknown): ContainerStyle[] {

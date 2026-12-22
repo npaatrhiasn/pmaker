@@ -59,6 +59,8 @@ export function renderDeckExplorer(
   const list = document.createElement("div");
   list.className = "explorer-list";
 
+  // Slides are numbered across the whole presentation, not per chapter.
+  let deckNumber = 0;
   manifest.chapters.forEach((chapter) => {
     const section = document.createElement("section");
     section.className = "chapter-block";
@@ -168,11 +170,12 @@ export function renderDeckExplorer(
     slides.className = "chapter-slides";
     slides.dataset.chapterId = chapter.id;
 
-    chapter.slides.forEach((slide, slideIndex) => {
+    chapter.slides.forEach((slide) => {
+      deckNumber += 1;
       const row = createSlideRow(
         slide,
         chapter.id,
-        slideIndex + 1,
+        deckNumber,
         selectedSlideId === slide.id,
         manifest.chapters,
         manifest.presenters ?? [],

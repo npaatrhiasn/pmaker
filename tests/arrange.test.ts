@@ -63,6 +63,17 @@ describe("presentation rules and free editing", () => {
     expect(p.style.getPropertyPriority("font-size")).toBe("important");
     expect(p.style.maxHeight).toBe("none");
   });
+  it("sets a theme colour or a hex colour, and accepts nothing else", () => {
+    const styles = readContainerStyles([
+      { path: [0, 0], tag: "div", property: "background-color", value: "var(--pm-accent)" },
+      { path: [0, 0], tag: "div", property: "color", value: "#30a46c" },
+      { path: [0, 0], tag: "div", property: "color", value: "url(x)" }
+    ]);
+    expect(styles).toHaveLength(2);
+    const source = `<!doctype html><html><body><main><div data-pm-block="card">x</div></main></body></html>`;
+    const out = applyBlockArrangement(source, "card", { translateX: 0, translateY: 0, styles })!;
+    expect(out).toContain('style="background-color: var(--pm-accent); color: rgb(48, 164, 108);"');
+  });
   it("keeps valid rules and puts them in the CSS and the AI prompt", () => {
     expect(sanitizeRules({ titleSize: "40", subtitleSize: 5, headingFont: "x;}" })).toEqual({ titleSize: 40 });
     const theme = sanitizeTheme({ graphicStyle: "swiss", rules: { titleSize: 40, notes: "Une idée par slide" } });

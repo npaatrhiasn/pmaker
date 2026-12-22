@@ -316,6 +316,11 @@ function injectEditorTools(parsed: Document, slideId: string, previewRevision: n
     ".pm-ed-menu button { display: flex; align-items: center; gap: .6em; min-height: 2.4em; padding: 0 1em 0 .7em; border: 0; border-radius: .4em; background: transparent; color: #fff; font: inherit; text-align: left; cursor: pointer; }",
     ".pm-ed-menu button:hover, .pm-ed-menu button:focus-visible { background: rgba(255,255,255,.16); outline: none; }",
     ".pm-ed-menu button[aria-checked=\"true\"] { background: #2563EB; }",
+    ".pm-ed-swatches { display: grid; grid-template-columns: repeat(7, 1.9em); gap: .35em; padding: .35em .45em .5em; }",
+    ".pm-ed-menu .pm-ed-swatch { width: 1.9em; height: 1.9em; min-height: 0; padding: 0; border: 2px solid rgba(255,255,255,.35); border-radius: 50%; cursor: pointer; }",
+    ".pm-ed-menu .pm-ed-swatch:hover { border-color: #fff; }",
+    ".pm-ed-color-input { -webkit-appearance: none; appearance: none; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }",
+    ".pm-ed-color-input::-webkit-color-swatch-wrapper { padding: 0; } .pm-ed-color-input::-webkit-color-swatch { border: 0; opacity: 0; }",
     ".pm-ed-title { grid-column: 1 / -1; padding: .6em .7em .3em; color: #93C5FD; font-size: .87em; }",
     "body[data-pmaker-arranging] [data-pmaker-editing] { cursor: text !important; user-select: text; outline: none !important; }",
     // While arranging, an animation plays only when it has just been chosen.

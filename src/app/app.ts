@@ -81,7 +81,7 @@ import { isDraftSlideHtml } from "../features/three-step/draft-slide";
 import { mountCreationDialog } from "../features/three-step/creation-dialog";
 import { describeStyleSystem, themeBodyFont } from "../features/deck-style/theme-css";
 import { mountStyleDialog } from "../features/deck-style/style-dialog";
-import { createDefaultTheme, hasDeckTheme, readDeckTheme, restyleCounterColors, writeDeckTheme, type DeckTheme } from "../core/model/deck-theme";
+import { hasDeckTheme, readDeckTheme, restyleCounterColors, writeDeckTheme, type DeckTheme } from "../core/model/deck-theme";
 import { mountBandOverlaySections, type BandOverlaySectionsHandle } from "../features/presentation-overlays/band-overlay-sections";
 import {
   DocumentHistory,
@@ -115,6 +115,41 @@ interface DocumentSession {
 }
 
 
+/** Menus of the top bar and of the preview bar: a click on an entry runs it and closes the menu. */
+function bindMenus(root: HTMLElement): void {
+  const menus = [...root.querySelectorAll<HTMLElement>(".pm-menu")];
+  const close = (except?: HTMLElement): void => {
+    for (const menu of menus) {
+      if (menu === except) continue;
+      menu.querySelector<HTMLElement>(".pm-menu-panel")!.hidden = true;
+      menu.querySelector(".pm-menu-trigger")!.setAttribute("aria-expanded", "false");
+    }
+  };
+  for (const menu of menus) {
+    const trigger = menu.querySelector<HTMLButtonElement>(".pm-menu-trigger")!;
+    const panel = menu.querySelector<HTMLElement>(".pm-menu-panel")!;
+    trigger.addEventListener("click", () => {
+      const open = panel.hidden;
+      close(menu);
+      panel.hidden = !open;
+      trigger.setAttribute("aria-expanded", String(open));
+      if (open) panel.querySelector<HTMLButtonElement>(".pm-menu-item:not(:disabled)")?.focus();
+    });
+    // After the entry's own handler, which runs first.
+    panel.addEventListener("click", (event) => {
+      if ((event.target as Element).closest(".pm-menu-item")) close();
+    });
+  }
+  document.addEventListener("pointerdown", (event) => {
+    if (!(event.target as Element).closest?.(".pm-menu")) close();
+  }, true);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menus.some((menu) => !menu.querySelector<HTMLElement>(".pm-menu-panel")!.hidden)) {
+      close();
+    }
+  });
+}
+
 export function mountApp(root: HTMLElement): void {
   const fileAccess = new BrowserPmakerFileAccess();
   const codec = new FflateArchiveCodec();
@@ -132,29 +167,24 @@ export function mountApp(root: HTMLElement): void {
         <input id="deck-title-input" class="deck-title-input" type="text" maxlength="120" ${i18nAttr("placeholder", "Presentation title")} ${i18nAttr("aria-label", "Presentation title")} hidden>
         <span class="header-spacer"></span>
         <span id="document-status" class="document-status"></span>
-        <div class="file-action-group" role="group" ${i18nAttr("aria-label", "Presentation file actions")}>
-          <button class="header-button file-action-button" id="new-presentation" type="button" ${i18nAttr("title", "Start a new blank presentation")} ${i18nAttr("aria-label", "New presentation")}>
-            <svg class="file-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"></path><path d="M13 3v7h7M12 13v6M9 16h6"></path></svg>
-            <span class="file-action-label" ${i18nText("New")}></span>
+        <div class="pm-menu file-menu">
+          <button class="header-button file-action-button pm-menu-trigger" id="file-menu-open" type="button" aria-haspopup="menu" aria-expanded="false">
+            <svg class="file-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <span class="file-action-label" ${i18nText("File")}></span>
+            <svg class="pm-menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></svg>
           </button>
-          <button class="header-button file-action-button" id="open-presentation" type="button" ${i18nAttr("title", "Open a .pmaker presentation")} ${i18nAttr("aria-label", "Open presentation")}>
-            <svg class="file-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v1"></path><path d="M3 10h18l-2 10H5z"></path></svg>
-            <span class="file-action-label" ${i18nText("Open")}></span>
-          </button>
-          <button class="header-button file-action-button" id="export-copy" type="button" disabled ${i18nAttr("title", "Export a separate copy")} ${i18nAttr("aria-label", "Export copy")}>
-            <svg class="file-action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"></path><path d="M12 14h4m-2-2v4"></path></svg>
-            <span class="file-action-label" ${i18nText("Export")}></span>
-          </button>
-          <button class="header-button file-action-button" id="export-html" type="button" disabled ${i18nAttr("title", "Export as a single HTML file to present or share")} ${i18nAttr("aria-label", "Export as HTML")}>
-            <svg class="file-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="m10 13-2 2 2 2m4-4 2 2-2 2"></path></svg>
-            <span class="file-action-label" ${i18nText("HTML")}></span>
-          </button>
-          <button class="header-button header-button-primary file-action-button file-action-save" id="save-document" type="button" disabled ${i18nAttr("title", "Save presentation (Ctrl+S)")} ${i18nAttr("aria-label", "Save presentation")}>
-            <svg class="file-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3z"></path><path d="M7 3v6h10V3M7 21v-7h10v7"></path></svg>
-            <span class="file-action-label" ${i18nText("Save")}></span>
-            <kbd>Ctrl S</kbd>
-          </button>
+          <div class="pm-menu-panel" role="menu" hidden>
+            <button class="pm-menu-item" id="new-presentation" type="button" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"></path><path d="M13 3v7h7M12 13v6M9 16h6"></path></svg><span ${i18nText("New presentation")}></span></button>
+            <button class="pm-menu-item" id="open-presentation" type="button" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v1"></path><path d="M3 10h18l-2 10H5z"></path></svg><span ${i18nText("Open…")}></span></button>
+            <button class="pm-menu-item" id="save-document" type="button" role="menuitem" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3z"></path><path d="M7 3v6h10V3M7 21v-7h10v7"></path></svg><span ${i18nText("Save")}></span><kbd>Ctrl S</kbd></button>
+            <span class="pm-menu-separator" role="separator"></span>
+            <button class="pm-menu-item" id="export-copy" type="button" role="menuitem" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"></path><path d="M12 14h4m-2-2v4"></path></svg><span ${i18nText("Save a copy (.pmaker)")}></span></button>
+          </div>
         </div>
+        <button class="header-button file-action-button export-html-button" id="export-html" type="button" disabled ${i18nAttr("title", "Export as a single HTML file to present or share")}>
+          <svg class="file-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="m10 13-2 2 2 2m4-4 2 2-2 2"></path></svg>
+          <span class="file-action-label" ${i18nText("Export (HTML)")}></span>
+        </button>
         <button class="header-button presentation-action-button" id="present-slides" type="button" disabled aria-pressed="false" ${i18nAttr("title", "Present from the current slide (Esc to stop)")}>
           <svg class="file-action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1.8"></rect><path d="M12 17v4M8 21h8M8 9l2.5 2.5L16 7"></path></svg>
           <span class="presentation-action-label" ${i18nText("Present")}></span>
@@ -275,14 +305,14 @@ export function mountApp(root: HTMLElement): void {
                     </svg>
                     <span ${i18nText("Create in 3 steps")}></span>
                   </button>
-                  <button id="ai-prompt-open" class="ai-prompt-trigger" type="button" disabled
-                    aria-haspopup="dialog" aria-controls="ai-prompt-dialog"
-                    ${i18nAttr("title", "Prepare an AI prompt for this slide")}>
+                  <button id="deck-style" class="ai-prompt-trigger" type="button" disabled
+                    aria-haspopup="dialog"
+                    ${i18nAttr("title", "Global style: graphic style and colour palette of every slide")}>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8-1.8 5.2-1.8-5.2L5 10l5.2-1.8L12 3Z"></path>
-                      <path d="m19 14 1 2.2 2.2 1-2.2 1-1 2.2-2.2-1-2.2 1 2.2-1 1-2.2Z"></path>
+                      <path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3Z"></path>
+                      <circle cx="7.5" cy="11" r="1.2"></circle><circle cx="10.5" cy="7" r="1.2"></circle><circle cx="15.5" cy="7.5" r="1.2"></circle>
                     </svg>
-                    <span ${i18nText("AI prompt")}></span>
+                    <span ${i18nText("Style")}></span>
                   </button>
                   <button id="presentation-overlays" class="ai-prompt-trigger overlays-trigger" type="button" disabled
                     aria-expanded="false" aria-controls="presentation-settings-sidebar"
@@ -294,15 +324,21 @@ export function mountApp(root: HTMLElement): void {
                     </svg>
                     <span ${i18nText("Overlays")}></span>
                   </button>
-                  <button id="deck-style" class="ai-prompt-trigger" type="button" disabled
-                    aria-haspopup="dialog"
-                    ${i18nAttr("title", "Global style: graphic style and colour palette of every slide")}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3Z"></path>
-                      <circle cx="7.5" cy="11" r="1.2"></circle><circle cx="10.5" cy="7" r="1.2"></circle><circle cx="15.5" cy="7.5" r="1.2"></circle>
-                    </svg>
-                    <span ${i18nText("Style")}></span>
-                  </button>
+                  <div class="pm-menu more-menu">
+                    <button id="more-tools-open" class="ai-prompt-trigger pm-menu-trigger" type="button" aria-haspopup="menu" aria-expanded="false" ${i18nAttr("title", "More tools")} ${i18nAttr("aria-label", "More tools")}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                    </button>
+                    <div class="pm-menu-panel" role="menu" hidden>
+                      <button class="pm-menu-item" id="ai-prompt-open" type="button" role="menuitem" disabled aria-haspopup="dialog" aria-controls="ai-prompt-dialog" ${i18nAttr("title", "Prepare an AI prompt for this slide")}><svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8-1.8 5.2-1.8-5.2L5 10l5.2-1.8L12 3Z"></path>
+                      <path d="m19 14 1 2.2 2.2 1-2.2 1-1 2.2-2.2-1-2.2 1 2.2-1 1-2.2Z"></path>
+                    </svg><span ${i18nText("AI prompt")}></span></button>
+                      <button class="pm-menu-item" id="preview-add-block" type="button" role="menuitem" ${i18nAttr("title", "Add a block to this slide from a description")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span ${i18nText("Add a block")}></span></button>
+                      <button class="pm-menu-item" id="preview-annotate" type="button" role="menuitem" aria-pressed="false" ${i18nAttr("title", "Draw and write instructions on the slide, then let the AI apply them")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"></path></svg><span ${i18nText("Annotate")}></span></button>
+                      <span class="pm-menu-separator" role="separator"></span>
+                      <button class="pm-menu-item" id="preview-show-all" type="button" role="menuitem" aria-pressed="false" ${i18nAttr("title", "Show the slide at its last step, to edit all of it")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg><span ${i18nText("Show all")}></span></button>
+                    </div>
+                  </div>
                   <div class="history-controls" role="group" ${i18nAttr("aria-label", "Undo and redo")}>
                     <button id="undo-change" class="preview-navigation-button history-button" type="button" disabled ${i18nAttr("title", "Undo (Ctrl+Z)")} ${i18nAttr("aria-label", "Undo")}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg>
@@ -321,18 +357,6 @@ export function mountApp(root: HTMLElement): void {
                   <span id="preview-slide-position" class="preview-toolbar-slide"></span>
                   <span class="preview-toolbar-divider"></span>
                   <span id="preview-step-position"></span>
-                  <button id="preview-show-all" class="preview-show-all" type="button" aria-pressed="false" ${i18nAttr("title", "Show the slide at its last step, to edit all of it")}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
-                    <span ${i18nText("Show all")}></span>
-                  </button>
-                  <button id="preview-add-block" class="preview-show-all" type="button" ${i18nAttr("title", "Add a block to this slide from a description")}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-                    <span ${i18nText("Block")}></span>
-                  </button>
-                  <button id="preview-annotate" class="preview-show-all preview-tool" type="button" aria-pressed="false" ${i18nAttr("title", "Draw and write instructions on the slide, then let the AI apply them")}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"></path></svg>
-                    <span ${i18nText("Annotate")}></span>
-                  </button>
                 </div>
               </div>
               <div id="harmonise-bar" class="harmonise-bar" hidden>
@@ -420,6 +444,7 @@ export function mountApp(root: HTMLElement): void {
   const editorSplit = requireElement<HTMLElement>(root, ".editor-split");
   const editorPreviewResizer = requireElement<HTMLElement>(root, "#editor-preview-resizer");
   const toggleCodeViewButton = requireElement<HTMLButtonElement>(root, "#toggle-code-view");
+  bindMenus(root);
   const settingsButton = requireElement<HTMLButtonElement>(root, "#app-settings");
   const appShell = requireElement<HTMLElement>(root, ".app-shell");
   applyTranslations(appShell);
@@ -2045,7 +2070,7 @@ export function mountApp(root: HTMLElement): void {
   const startBlankPresentation = (trigger: HTMLElement, then?: () => void): void => {
     if (!support.supported || !confirmDiscard()) return;
 
-    openNewPresentationDialog(appShell, (title) => {
+    openNewPresentationDialog(appShell, (title, theme) => {
       session = {
         document: createEmptyPmakerDocument(title, {
           language: getLanguage(),
@@ -2058,7 +2083,7 @@ export function mountApp(root: HTMLElement): void {
         fileName: `${sanitizeFileName(title) || t("Untitled presentation")}.pmaker`,
         dirty: true
       };
-      writeDeckTheme(session.document, createDefaultTheme());
+      writeDeckTheme(session.document, theme);
       displayDocument();
       showMessage(t("New presentation created. Save it to choose where the .pmaker file goes."), "success");
       // A new presentation starts with the 3-step creation (closable).
@@ -2759,18 +2784,13 @@ export function mountApp(root: HTMLElement): void {
           addText: t("Text"),
           addImage: t("Image"),
           addVideo: t("Video"),
-          align: t("Align"),
-          motion: t("Animation"),
-          motionEffect: t("Effect"),
-          motionNone: t("No effect"),
-          motionFade: t("Fade in"),
-          motionRise: t("Rise"),
-          motionZoom: t("Zoom in"),
-          motionLeft: t("From the left"),
-          motionRight: t("From the right"),
-          motionFloat: t("Float (continuous)"),
-          motionPulse: t("Pulse (continuous)"),
-          motionWhen: t("Appears"),
+          step: t("Step"),
+          stepHelp: t("When this element appears"),
+          color: t("Colour"),
+          textColor: t("Text colour"),
+          backgroundColor: t("Background colour"),
+          otherColor: t("Other colour"),
+          defaultColor: t("Default colour"),
           withSlide: t("With the slide"),
           onClick: t("On click {n}"),
           onNewClick: t("On a new click ({n})"),
@@ -2782,12 +2802,6 @@ export function mountApp(root: HTMLElement): void {
           selectParent: t("Select the containing element"),
           smallerText: t("Smaller text"),
           biggerText: t("Bigger text"),
-          alignLeft: t("Align left"),
-          alignCenter: t("Center horizontally"),
-          alignRight: t("Align right"),
-          alignTop: t("Align top"),
-          alignMiddle: t("Center vertically"),
-          alignBottom: t("Align bottom"),
           resetPosition: t("Reset position and size"),
           remove: t("Delete (Del)")
         }
