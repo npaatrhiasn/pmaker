@@ -3,7 +3,8 @@ import { describeRules } from "../deck-style/theme-css";
 import { readDeckContent, writeDeckContent, type SlideContentFields } from "../../core/model/deck-content";
 import { applyTranslations, i18nAttr, i18nText, t } from "../../i18n/i18n";
 import { createStandaloneSlideDocument } from "../../adapters/preview/slide-preview-document";
-import { buildImprovementPrompt, buildImprovementRequest, withArtDirection, type Improvement } from "../ai-prompt/art-direction";
+import { buildCompactDesignPrompt } from "./compact-prompt";
+import { buildImprovementPrompt, buildImprovementRequest, type Improvement } from "../ai-prompt/art-direction";
 import { resolveSlideAnswer, EditBlockError } from "../ai-prompt/edit-blocks";
 import {
   buildAiPrompt,
@@ -608,8 +609,14 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       if (panel.mode === "improve") {
         return buildImprovementPrompt({ ...improvement(slideId, panel.comment), html: readSlideHtml(host.document()!, slideId) ?? "", rules: describeRules(host.rules()) });
       }
-      const { prompt } = designRequest(slideId, panel.mode, panel.comment);
-      return panel.mode === "create" || panel.mode === "rebuild" ? withArtDirection(prompt) : prompt;
+      if (panel.mode === "create" || panel.mode === "rebuild") {
+        const content = readDeckContent(host.document()!).slides[slideId];
+        const context = host.promptContext(slideId);
+        if (!content || !context) throw new Error(t("The selected slide no longer exists."));
+        const rules = describeRules(host.rules());
+        return buildCompactDesignPrompt({ content, context, language: language(), animation, rules: panel.comment ? `${rules}\nThe user's request for this slide: ${panel.comment}` : rules });
+      }
+      return designRequest(slideId, panel.mode, panel.comment).prompt;
     }, panel.mode === "improve" || panel.mode === "repair"
       ? t("Prompt copied. Paste it in the same AI chat, then paste its answer below.")
       : t("Prompt copied. Paste it in your AI, then paste its answer below."));
@@ -928,7 +935,8 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       network: t("Internet resource"),
       outside: t("Text outside the slide"),
       clipped: t("Text cut off"),
-      overlay: t("Text over an overlay")
+      overlay: t("Text over an overlay"),
+      collision: t("Text touching the drawing or another text")
     };
     const quoted = /“([^”]*)”/.exec(issue.message)?.[1];
     return labels[issue.kind] + (quoted ? ` — “${quoted}”` : "");

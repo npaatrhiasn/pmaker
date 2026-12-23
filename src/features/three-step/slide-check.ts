@@ -8,7 +8,7 @@ import type { PresentationLayoutConstraints } from "../../core/use-cases/present
  * written for the repair prompt.
  */
 export interface SlideIssue {
-  kind: "navigation" | "network" | "outside" | "clipped" | "overlay";
+  kind: "navigation" | "network" | "outside" | "clipped" | "overlay" | "collision";
   message: string;
 }
 
@@ -80,6 +80,7 @@ export function measureDocument(doc: Document, constraints: PresentationLayoutCo
   const seen = new Set<string>();
   const tolerance = 2;
 
+  const placed: Array<{ element: HTMLElement; label: string; rect: DOMRect }> = [];
   const elements = [...doc.body.querySelectorAll<HTMLElement>("*")].filter((element) => {
     if (element.closest("[aria-hidden='true'], script, style, template, noscript")) return false;
     return [...element.childNodes].some((node) => node.nodeType === 3 && (node.textContent ?? "").trim().length > 0);
@@ -110,7 +111,9 @@ export function measureDocument(doc: Document, constraints: PresentationLayoutCo
         break;
       }
     }
+    placed.push({ element, label, rect: inkBox(element) ?? rect });
   }
+  for (const message of findCollisions(doc, placed, view)) add("collision", message);
   return issues;
 
   function add(kind: SlideIssue["kind"], message: string): void {
@@ -118,6 +121,105 @@ export function measureDocument(doc: Document, constraints: PresentationLayoutCo
     seen.add(message);
     issues.push({ kind, message });
   }
+}
+
+const MAX_COLLISIONS = 6;
+const SHAPES = "path, line, polyline, polygon, circle, ellipse, rect";
+
+/**
+ * Texts that touch another text, or that a line or a small shape of a drawing
+ * (marker, icon, dot) runs over. Measured on the slide at rest, all steps shown.
+ */
+function findCollisions(doc: Document, texts: Array<{ element: HTMLElement; label: string; rect: DOMRect }>, view: Window): string[] {
+  const found: string[] = [];
+  const inset = 2;
+  const overlaps = (a: DOMRect, b: DOMRect, margin = 0): boolean =>
+    a.left + inset < b.right + margin && b.left + inset < a.right + margin && a.top + inset < b.bottom + margin && b.top + inset < a.bottom + margin;
+
+  for (let i = 0; i < texts.length && found.length < MAX_COLLISIONS; i += 1) {
+    for (let j = i + 1; j < texts.length && found.length < MAX_COLLISIONS; j += 1) {
+      const a = texts[i]!;
+      const b = texts[j]!;
+      if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+      if (overlaps(a.rect, b.rect, 4)) {
+        found.push(`The texts “${a.label}” and “${b.label}” overlap (${box(a.rect)} and ${box(b.rect)}). Move one of them so that at least 12 px separate them.`);
+      }
+    }
+  }
+
+  const shapes = [...doc.querySelectorAll<SVGGraphicsElement>(SHAPES)].filter((shape) => {
+    if (shape.closest("defs, clipPath, mask, marker, pattern, symbol, [aria-hidden='true']")) return false;
+    const style = view.getComputedStyle(shape);
+    return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0.15;
+  });
+  for (const text of texts) {
+    if (found.length >= MAX_COLLISIONS) break;
+    // A number written on its own badge (a filled circle holding it) sits on purpose over the drawing.
+    if (shapes.some((shape) => holds(shape, text.rect, view))) continue;
+    for (const shape of shapes) {
+      if (text.element.contains(shape)) continue;
+      const hit = shapeHit(shape, text.rect, view);
+      if (hit) {
+        found.push(`The text “${text.label}” (${box(text.rect)}) is covered by ${hit} of the drawing. Move the label at least 16 px away from the shapes and lines, or move the shape.`);
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+function holds(shape: SVGGraphicsElement, text: DOMRect, view: Window): boolean {
+  const bounds = shape.getBoundingClientRect();
+  return view.getComputedStyle(shape).fill !== "none" && bounds.width * bounds.height < 6400 &&
+    bounds.left <= text.left + 1 && bounds.top <= text.top + 1 && bounds.right >= text.right - 1 && bounds.bottom >= text.bottom - 1;
+}
+
+/** Describes how a drawing shape covers the text box, or undefined. */
+function shapeHit(shape: SVGGraphicsElement, text: DOMRect, view: Window): string | undefined {
+  const style = view.getComputedStyle(shape);
+  const stroked = style.stroke !== "none" && parseFloat(style.strokeWidth) > 0 && Number(style.strokeOpacity) > 0.15;
+  const filled = style.fill !== "none" && Number(style.fillOpacity) > 0.15;
+  const bounds = shape.getBoundingClientRect();
+  if (!bounds.width && !bounds.height) return undefined;
+  // A background or card behind the text is not a collision.
+  if (bounds.left <= text.left + 1 && bounds.top <= text.top + 1 && bounds.right >= text.right - 1 && bounds.bottom >= text.bottom - 1) return undefined;
+  const inner = { left: text.left + 2, right: text.right - 2, top: text.top + 2, bottom: text.bottom - 2 };
+  const crosses = bounds.left < inner.right && bounds.right > inner.left && bounds.top < inner.bottom && bounds.bottom > inner.top;
+  if (!crosses) return undefined;
+
+  // Small filled shapes: markers, dots, icons.
+  if (filled && bounds.width * bounds.height < 6400) return `a ${shape.tagName.toLowerCase()} (marker or icon, ${box(bounds)})`;
+  if (!stroked || typeof (shape as SVGGeometryElement).getTotalLength !== "function") return undefined;
+
+  // Lines and curves: sample points along the stroke.
+  const geometry = shape as SVGGeometryElement;
+  const matrix = geometry.getScreenCTM();
+  if (!matrix) return undefined;
+  let length = 0;
+  try {
+    length = geometry.getTotalLength();
+  } catch {
+    return undefined;
+  }
+  const samples = Math.min(400, Math.max(12, Math.ceil(length / 4)));
+  for (let index = 0; index <= samples; index += 1) {
+    const point = geometry.getPointAtLength((length * index) / samples);
+    const x = matrix.a * point.x + matrix.c * point.y + matrix.e;
+    const y = matrix.b * point.x + matrix.d * point.y + matrix.f;
+    if (x > inner.left && x < inner.right && y > inner.top && y < inner.bottom) {
+      return `a line (${shape.tagName.toLowerCase()} passing at x ${Math.round(x)}, y ${Math.round(y)})`;
+    }
+  }
+  return undefined;
+}
+
+/** Box of the glyphs themselves: a wide paragraph with a short text only takes its text's room. */
+function inkBox(element: HTMLElement): DOMRect | undefined {
+  if (element instanceof element.ownerDocument.defaultView!.SVGElement) return undefined;
+  const range = element.ownerDocument.createRange();
+  range.selectNodeContents(element);
+  const rect = range.getBoundingClientRect();
+  return rect.width && rect.height ? rect : undefined;
 }
 
 function findClippingAncestor(element: HTMLElement, rect: DOMRect, view: Window): string | undefined {

@@ -445,6 +445,7 @@ export const messages = {
   "Text cut off": { fr: "Texte coupé", it: "Testo tagliato" },
   "Text outside the slide": { fr: "Texte hors de la slide", it: "Testo fuori dalla slide" },
   "Text over an overlay": { fr: "Texte sur un overlay", it: "Testo sopra un overlay" },
+  "Text touching the drawing or another text": { fr: "Texte qui touche le dessin ou un autre texte", it: "Testo che tocca il disegno o un altro testo" },
   "The answer contains no complete FIND/REPLACE block. Copy it with the copy button of the AI's code block, or copy the prompt again.": { fr: "La réponse ne contient aucun bloc FIND/REPLACE complet. Copiez-la avec le bouton de copie du bloc de code de l'IA, ou recopiez le prompt.", it: "La risposta non contiene alcun blocco FIND/REPLACE completo. Copiala con il pulsante di copia del blocco di codice dell'IA, oppure ricopia il prompt." },
   "The plan is empty.": { fr: "Le plan est vide.", it: "La scaletta è vuota." },
   "The text of each slide, without design: title, key points, exact data and speaker notes. Edit freely; the design step uses it.": { fr: "Le texte de chaque slide, sans design : titre, points clés, données exactes et notes du relateur. Modifiez librement ; l'étape Design s'en sert.", it: "Il testo di ogni slide, senza design: titolo, punti chiave, dati esatti e note del relatore. Modifica liberamente; la fase Design lo usa." },
