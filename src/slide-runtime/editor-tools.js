@@ -98,6 +98,13 @@
   function blockOf(element) { return element.closest('[data-pm-block]'); }
   function isInner(element) { return scopes.length > 0 && element !== scopes[0] && scopes[0].contains(element); }
   function isSvgPart(element) { return element.namespaceURI === 'http://www.w3.org/2000/svg' && element.localName !== 'svg'; }
+  /** Screen pixels per user unit for a part of a drawing (a CSS translate on it is in user units). */
+  function unitScale(element) {
+    if (!isSvgPart(element) || !element.parentNode || !element.parentNode.getScreenCTM) return 1;
+    var matrix = element.parentNode.getScreenCTM();
+    var scale = matrix ? Math.sqrt(matrix.a * matrix.a + matrix.b * matrix.b) : 1;
+    return scale > 0 ? scale : 1;
+  }
   function opacityOf(element) {
     var value = 1;
     for (var node = element; node && node.nodeType === 1; node = node.parentElement) value *= Number(getComputedStyle(node).opacity || 1);
@@ -125,16 +132,17 @@
   }
   /** The direct part of a container that holds `hit`, looking through full-size layers and single wrappers. */
   function partOf(container, hit) {
-    while (container !== hit && container.contains(hit) && container.localName !== 'svg') {
+    while (container !== hit && container.contains(hit)) {
       var part = hit;
       while (part.parentElement !== container) part = part.parentElement;
       var style = getComputedStyle(part);
-      if (style.display === 'inline' && !/^(svg|img|video|canvas)$/.test(part.localName)) return null;
+      if (style.display === 'inline' && !isSvgPart(part) && !/^(svg|img|video|canvas)$/.test(part.localName)) return null;
       var outer = container.getBoundingClientRect();
       var rect = part.getBoundingClientRect();
       var layer = style.display === 'contents' || !rect.width || !rect.height ||
         (rect.width >= outer.width * .85 && rect.height >= outer.height * .85) || container.children.length === 1;
-      if (part === hit || part.localName === 'svg' || paints(part) || !layer) return part;
+      // A drawing that fills its block is looked through: its groups and shapes are the parts.
+      if (part === hit || (part.localName === 'svg' && !layer) || paints(part) || !layer) return part;
       container = part;
     }
     return null;
@@ -168,7 +176,7 @@
     // An animated scene is a set of separate parts: take the part at once.
     if (/^anim-/.test(block.getAttribute('data-pm-block')) && selected !== block) {
       var piece = partOf(block, hit);
-      if (piece && block.children.length > 1) return { element: piece, scopes: [block] };
+      if (piece && (block.children.length > 1 || piece.parentElement !== block)) return { element: piece, scopes: [block] };
     }
     return { element: block, scopes: [] };
   }
@@ -552,7 +560,8 @@
     if (!visible) return;
     // Out of the way while the text is being typed or the element moved.
     toolbar.style.display = typing || (drag && drag.moved) ? 'none' : 'flex';
-    handle.style.display = handleE.style.display = handleS.style.display = editedText() ? 'none' : '';
+    // A shape of a drawing moves but is not resized with a CSS width.
+    handle.style.display = handleE.style.display = handleS.style.display = editedText() || isSvgPart(selected) ? 'none' : '';
     // Only when the selection is itself a text, not a block that holds one.
     var hasText = textIn(selected) === selected || selected.hasAttribute('data-pmaker-text-index');
     smallerButton.style.display = biggerButton.style.display = hasText ? '' : 'none';
@@ -680,7 +689,8 @@
     if (kind === 'bottom') dy = box.bottom - rect.bottom;
     if (kind === 'middle') dy = (box.top + box.bottom) / 2 - (rect.top + rect.bottom) / 2;
     var hiddenBefore = hiddenPoints(selected);
-    selected.style.translate = Math.round(translate.x + dx) + 'px ' + Math.round(translate.y + dy) + 'px';
+    var unit = unitScale(selected);
+    selected.style.translate = Math.round(translate.x + dx / unit) + 'px ' + Math.round(translate.y + dy / unit) + 'px';
     keepVisible(selected, hiddenBefore);
     commit(selected, { styles: adjustedStyles() });
     adjusted = [];
@@ -817,7 +827,8 @@
         var snapY = nearest([top, top + drag.rect.height / 2, top + drag.rect.height], drag.lines.ys);
         if (snapY) { dy += snapY.delta; showGuide(guideY, snapY.line, false); }
       }
-      drag.block.style.translate = Math.round(drag.translate.x + dx) + 'px ' + Math.round(drag.translate.y + dy) + 'px';
+      var unit = unitScale(drag.block);
+      drag.block.style.translate = Math.round(drag.translate.x + dx / unit) + 'px ' + Math.round(drag.translate.y + dy / unit) + 'px';
     }
     restoreAdjusted();
     if (drag.resizing) freeSize(drag.block);
@@ -887,7 +898,8 @@
     event.stopImmediatePropagation();
     var translate = parseTranslate(selected);
     if (selected.__pmHidden === undefined) selected.__pmHidden = hiddenPoints(selected);
-    selected.style.translate = Math.round(translate.x + delta[0]) + 'px ' + Math.round(translate.y + delta[1]) + 'px';
+    var unit = unitScale(selected);
+    selected.style.translate = Math.round(translate.x + delta[0] / unit) + 'px ' + Math.round(translate.y + delta[1] / unit) + 'px';
     showSelection();
     window.clearTimeout(selected.__pmNudge);
     var element = selected;

@@ -128,7 +128,7 @@ export function buildAiPrompt(options: AiPromptOptions, context: AiPromptContext
     : "Do not use data-step: everything is visible when the slide opens.") +
     (options.operation === "modify" ? " This is a modification: keep the slide's existing animations and data-step reveals unless the request asks to change them; apply the level above only to what you add or change." : "") +
     (options.animation.level === 1 ? " Animations are pure CSS (the theme's animation kit or your own @keyframes)." : "") +
-    (options.animation.level > 0 ? " Never chain setTimeout / setInterval to move through the content. Each animated illustration is its own block (data-pm-block=\"anim-…\")." : "");
+    (options.animation.level > 0 ? " Never chain setTimeout / setInterval to move through the content. Each animated illustration is its own block (data-pm-block=\"anim-…\"). Editable drawing: the person clicks a part of the illustration, then a label, to move or edit it. So group each part of the story in its own <g> (its shapes + its <text> labels together), write every label as a real <text> element (never as a path), keep a moving element (dot, cursor) in its own <g>, and never put pointer-events: none on the drawing." : "");
 
   const editBlocks = options.operation === "modify" && options.modifyFormat !== "document";
   const operationInstruction = editBlocks
