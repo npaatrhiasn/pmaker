@@ -28,7 +28,7 @@ export const COMPONENT_CATALOG = [
 
 export const THEME_VARIABLES = [
   "--pm-bg", "--pm-surface", "--pm-text", "--pm-muted", "--pm-accent", "--pm-accent-2",
-  "--pm-border", "--pm-radius", "--pm-shadow", "--pm-gap", "--pm-font-heading", "--pm-font-body"
+  "--pm-border", "--pm-line", "--pm-radius", "--pm-shadow", "--pm-gap", "--pm-font-heading", "--pm-font-body"
 ] as const;
 
 interface StyleTokens {
@@ -154,7 +154,7 @@ export function buildThemeCss(theme: DeckTheme): string {
   return `:root {
   --pm-bg: ${p.background}; --pm-surface: ${s.cardBackground(p)}; --pm-text: ${p.text}; --pm-muted: ${p.muted};
   --pm-accent: ${p.accent}; --pm-accent-2: ${p.accent2};
-  --pm-border: ${s.border(p)}; --pm-radius: ${s.radius}; --pm-shadow: ${s.shadow(p)}; --pm-gap: 28px;
+  --pm-border: ${s.border(p)}; --pm-line: ${lineColor(s.border(p), p)}; --pm-radius: ${s.radius}; --pm-shadow: ${s.shadow(p)}; --pm-gap: 28px;
   --pm-font-heading: ${s.fontHeading}; --pm-font-body: ${s.fontBody};
 }
 .pm-slide { position: relative; box-sizing: border-box; width: 100%; height: 100%; min-height: 100vh; padding: 72px 96px;
@@ -314,8 +314,8 @@ export function describeStyleSystem(theme: DeckTheme): string {
     `Graphic style: ${theme.custom ? `${theme.custom.name}${theme.custom.description ? ` (${theme.custom.description})` : ""}` : theme.graphicStyle}. Palette: background ${theme.palette.background}, surface ${theme.palette.surface}, text ${theme.palette.text}, muted ${theme.palette.muted}, accent ${theme.palette.accent}, second accent ${theme.palette.accent2}.`,
     "PMaker injects the theme stylesheet into every slide. Build the slide ONLY with these catalog components and variables, so that changing the graphic style or the palette restyles it automatically:",
     ...COMPONENT_CATALOG.map((component) => `- .${component.name}: ${component.use}`),
-    `- CSS variables: ${THEME_VARIABLES.join(", ")}.`,
-    "Rules: the outermost element is <main class=\"pm-slide\">. Use var(--pm-…) for every colour, font, radius, border and shadow: never hard-code colours or font families. Your own CSS may only position and size things (grid areas, widths, gaps, absolute placement, font sizes). Do not redefine the catalog classes.",
+    "- CSS variables. Colours: --pm-bg (slide background), --pm-surface (cards), --pm-text, --pm-muted, --pm-accent, --pm-accent-2, --pm-line (colour of thin lines and borders). Others: --pm-border is a COMPLETE border (width, style and colour): write border: var(--pm-border), never \"1px solid var(--pm-border)\" — for your own border width or style use the colour var(--pm-line). --pm-radius, --pm-shadow (a complete box-shadow), --pm-gap, --pm-font-heading, --pm-font-body.",
+    "Rules: the outermost element is <main class=\"pm-slide\">. Use var(--pm-…) for every colour, font, radius, border and shadow: never hard-code colours or font families. Use the catalog classes for texts, cards, tags and figures, and do not redefine them. Illustrations (SVG diagrams, charts, curves, schematics, mock-ups) are yours to draw freely with your own CSS and SVG, coloured only with the variables above.",
     "Give every top-level block of the slide (title group, each card, list, figure, chart…) a unique data-pm-block=\"short-id\" attribute: PMaker uses it to let people edit one block at a time.",
     "ANIMATION KIT (pure CSS, already in the theme; combine classes freely):",
     ...MOTION_KIT.map((entry) => `- .${entry.name}: ${entry.use}`),
@@ -323,6 +323,22 @@ export function describeStyleSystem(theme: DeckTheme): string {
     describeRules(theme.rules),
     "Step reveals (data-step) already animate with a soft rise and blur: never put pm-anim-* classes on the data-step element itself, put them on its children."
   ].join("\n");
+}
+
+/** Colour part of a border shorthand ("1px solid #ddd" → "#ddd"). */
+function lineColor(border: string, palette: DeckPalette): string {
+  return border.match(/\b(?:solid|dashed|dotted|double)\s+(.+)$/)?.[1]?.trim() || palette.muted;
+}
+
+/**
+ * --pm-border is a complete border; used as a colour ("2px solid var(--pm-border)")
+ * the whole declaration becomes invalid and the border disappears. Such uses are
+ * read as the line colour, in slides already written too.
+ */
+export function fixBorderVariable(css: string): string {
+  return css
+    .replace(/\b(solid|dashed|dotted|double)(\s+)var\(\s*--pm-border\s*\)/g, "$1$2var(--pm-line)")
+    .replace(/((?:border(?:-(?:top|right|bottom|left))?-color|outline-color|stroke|fill|color|background(?:-color)?)\s*[:=]\s*["']?)var\(\s*--pm-border\s*\)/g, "$1var(--pm-line)");
 }
 
 function hexToRgb(hex: string): [number, number, number] {

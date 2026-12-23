@@ -5,7 +5,7 @@ import { readDeckTheme, type DeckTheme } from "../../core/model/deck-theme";
 import { listReplaceableImages } from "../../core/model/replaceable-images";
 import { motionCss } from "../../features/slide-blocks/block-motion";
 import { listReplaceableVideos } from "../../core/model/slide-videos";
-import { buildThemeCss } from "../../features/deck-style/theme-css";
+import { buildThemeCss, fixBorderVariable } from "../../features/deck-style/theme-css";
 
 interface ResolvedReference {
   path: string;
@@ -79,9 +79,26 @@ export function createStandaloneSlideDocument(
   const parsed = new DOMParser().parseFromString(sourceHtml, "text/html");
   if (options.withoutVideos) deferVideos(parsed, slidePath);
   inlineSlideResources(parsed, document, slidePath);
+  repairThemeVariables(parsed);
   injectThemeStyles(parsed, options.theme ?? readDeckTheme(document));
   injectStepRuntime(parsed);
   return parsed;
+}
+
+/** See fixBorderVariable: the slide's own CSS, style attributes and SVG attributes. */
+function repairThemeVariables(parsed: Document): void {
+  parsed.querySelectorAll("style").forEach((style) => {
+    const fixed = fixBorderVariable(style.textContent ?? "");
+    if (fixed !== style.textContent) style.textContent = fixed;
+  });
+  parsed.querySelectorAll("[style*='--pm-border'], [stroke*='--pm-border'], [fill*='--pm-border']").forEach((element) => {
+    for (const name of ["style", "stroke", "fill"]) {
+      const value = element.getAttribute(name);
+      if (value?.includes("--pm-border")) {
+        element.setAttribute(name, name === "style" ? fixBorderVariable(value) : value.replace(/var\(\s*--pm-border\s*\)/g, "var(--pm-line)"));
+      }
+    }
+  });
 }
 
 /**

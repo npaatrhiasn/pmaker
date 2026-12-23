@@ -45,7 +45,7 @@ describe("phase 7 arrange", () => {
 
 import { readContainerStyles } from "../src/features/slide-blocks/block-edit";
 import { sanitizeRules, sanitizeTheme } from "../src/core/model/deck-theme";
-import { buildThemeCss, describeStyleSystem } from "../src/features/deck-style/theme-css";
+import { buildThemeCss, describeStyleSystem, fixBorderVariable } from "../src/features/deck-style/theme-css";
 
 describe("presentation rules and free editing", () => {
   it("frees the size and sets a text size that wins over the rules", () => {
@@ -73,6 +73,11 @@ describe("presentation rules and free editing", () => {
     const source = `<!doctype html><html><body><main><div data-pm-block="card">x</div></main></body></html>`;
     const out = applyBlockArrangement(source, "card", { translateX: 0, translateY: 0, styles })!;
     expect(out).toContain('style="background-color: var(--pm-accent); color: rgb(48, 164, 108);"');
+  });
+  it("reads --pm-border used as a colour as the line colour, so the border stays visible", () => {
+    expect(fixBorderVariable(".a{border:1.5px solid var(--pm-border)} .b{border:var(--pm-border)} .c{stroke: var(--pm-border)}"))
+      .toBe(".a{border:1.5px solid var(--pm-line)} .b{border:var(--pm-border)} .c{stroke: var(--pm-line)}");
+    expect(buildThemeCss(sanitizeTheme({ graphicStyle: "swiss" }))).toMatch(/--pm-line: [^;]+;/);
   });
   it("keeps valid rules and puts them in the CSS and the AI prompt", () => {
     expect(sanitizeRules({ titleSize: "40", subtitleSize: 5, headingFont: "x;}" })).toEqual({ titleSize: 40 });
