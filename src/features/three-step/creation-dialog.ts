@@ -240,6 +240,17 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     else renderDesign(connected, busy);
   }
 
+  /** The plan of the slides already created, for a return to step 1. */
+  function outlineFromSlides(): string {
+    const chapters: OutlineChapter[] = [];
+    for (const item of listCreationSlides(host.document()!)) {
+      let chapter = chapters[chapters.length - 1];
+      if (!chapter || chapter.title !== item.chapterTitle) chapters.push(chapter = { title: item.chapterTitle, slides: [] });
+      chapter.slides.push({ title: item.content.title, brief: item.content.brief ?? "" });
+    }
+    return formatOutlineText(chapters);
+  }
+
   function renderStructure(connected: boolean, busy: boolean): void {
     const document = host.document()!;
     const content = readDeckContent(document);
@@ -247,10 +258,10 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     const pristine = totalSlides <= 1 && Object.keys(content.slides).length === 0;
     const outline = parseOutlineText(outlineText, t("Chapter 1"));
     const count = outline.reduce((sum, chapter) => sum + chapter.slides.length, 0);
-    // One thing at a time: the source text first, then the plan.
-    if (structurePart === "source") {
-      body.innerHTML = `
-        <p class="creation-substep"><b>1a</b> ${esc(t("Paste the text to present, then ask for the plan."))}</p>
+    // Step 1 already done: the source text and the plan are shown together.
+    const created = listCreationSlides(document, content).length > 0;
+    if (created && !outlineText.trim()) outlineText = outlineFromSlides();
+    const sourceHtml = `
         <label class="creation-field">
           <span>${esc(t("Source text"))}</span>
           <textarea class="creation-source" rows="12" placeholder="${esc(t("Paste the text to present: notes, an article, a report…"))}"></textarea>
@@ -261,12 +272,13 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
             <input type="number" class="app-settings-select creation-count" min="1" max="60" step="1" placeholder="${esc(t("Auto"))}">
           </label>
           <span class="creation-spacer"></span>
-          <button type="button" class="button button-secondary creation-to-plan">${esc(outlineText.trim() ? t("See the plan") : t("I already have a plan"))} →</button>
+          ${created ? "" : `<button type="button" class="button button-secondary creation-to-plan">${esc(outlineText.trim() ? t("See the plan") : t("I already have a plan"))} →</button>`}
           <button type="button" class="button ${connected ? "button-secondary" : "button-primary"} creation-copy-outline">${esc(t("Copy the plan prompt"))}</button>
           ${connected ? `<button type="button" class="button button-primary creation-ask-outline" ${busy ? "disabled" : ""}>${esc(t("Propose the plan with Claude"))}</button>` : ""}
         </div>
         <small class="creation-hint">${esc(t("Leave the number empty to let the AI choose."))}</small>
       `;
+    const bindSource = (): void => {
       const source = body.querySelector<HTMLTextAreaElement>(".creation-source")!;
       const countInput = body.querySelector<HTMLInputElement>(".creation-count")!;
       source.value = content.sourceText;
@@ -311,18 +323,23 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
         saveSource();
         void askOutline(source.value);
       });
+    };
+    // One thing at a time: the source text first, then the plan.
+    if (structurePart === "source" && !created) {
+      body.innerHTML = `<p class="creation-substep"><b>1a</b> ${esc(t("Paste the text to present, then ask for the plan."))}</p>` + sourceHtml;
+      bindSource();
       return;
     }
 
-    body.innerHTML = `
-      <p class="creation-substep"><b>1b</b> ${esc(t("Paste the AI's answer, or write the plan: one line per slide."))}</p>
+    body.innerHTML = (created ? sourceHtml : "") + `
+      <p class="creation-substep" ${created ? "hidden" : ""}><b>1b</b> ${esc(t("Paste the AI's answer, or write the plan: one line per slide."))}</p>
       <label class="creation-field">
         <span>${esc(t("Plan — one line per slide, editable"))}</span>
         <textarea class="creation-outline" rows="14" spellcheck="false" placeholder="${esc(t("# Chapter\n- Slide title :: what the slide must convey\n\nYou can also paste the AI's answer here."))}"></textarea>
         <small class="creation-hint">${esc(t("For a slide with a video, add [VIDEO: what it shows] at the end of its line."))}</small>
       </label>
       <div class="creation-row">
-        <button type="button" class="button button-secondary creation-to-source">← ${esc(t("Source text"))}</button>
+        ${created ? "" : `<button type="button" class="button button-secondary creation-to-source">← ${esc(t("Source text"))}</button>`}
         <label class="creation-check" ${pristine ? "hidden" : ""}>
           <input type="checkbox" class="creation-replace">
           <span>${esc(t("Replace the existing slides (a backup copy is kept in the .pmaker)"))}</span>
@@ -355,7 +372,8 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       convertJson();
       refreshCount();
     });
-    body.querySelector(".creation-to-source")!.addEventListener("click", () => {
+    if (created) bindSource();
+    body.querySelector(".creation-to-source")?.addEventListener("click", () => {
       structurePart = "source";
       render();
     });
