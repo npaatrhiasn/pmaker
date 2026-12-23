@@ -6,15 +6,15 @@ import { i18nAttr, i18nText, t } from "../../i18n/i18n";
  * free rules). Used in the Style window and in the 3-step creation window.
  */
 export function rulesFormHtml(): string {
-  const fontOptions = (empty: string) => `<option value="" ${i18nText(empty as "Graphic style font")}></option>` +
+  const fontOptions = (empty: string) => `<option value="" ${i18nText(empty as "Auto")}></option>` +
     RULE_FONTS.map((font) => `<option value="${escapeAttribute(font.stack)}">${font.label}</option>`).join("");
   return `
     <div class="rules-form">
-      <label class="rules-field"><span ${i18nText("Title size")}></span><span class="rules-input"><input type="number" min="16" max="160" step="1" data-rule="titleSize" ${i18nAttr("placeholder", "Default")}><small>px</small></span></label>
-      <label class="rules-field"><span ${i18nText("Subtitle size")}></span><span class="rules-input"><input type="number" min="10" max="120" step="1" data-rule="subtitleSize" ${i18nAttr("placeholder", "Default")}><small>px</small></span></label>
-      <label class="rules-field"><span ${i18nText("Text size")}></span><span class="rules-input"><input type="number" min="10" max="80" step="1" data-rule="bodySize" ${i18nAttr("placeholder", "Default")}><small>px</small></span></label>
-      <label class="rules-field"><span ${i18nText("Title font")}></span><select data-rule="headingFont">${fontOptions("Graphic style font")}</select></label>
-      <label class="rules-field"><span ${i18nText("Text font")}></span><select data-rule="bodyFont">${fontOptions("Graphic style font")}</select></label>
+      <label class="rules-field"><span ${i18nText("Title size")}></span><span class="rules-input"><input type="number" min="16" max="160" step="1" data-rule="titleSize" ${i18nAttr("placeholder", "Auto")}><small>px</small></span></label>
+      <label class="rules-field"><span ${i18nText("Subtitle size")}></span><span class="rules-input"><input type="number" min="10" max="120" step="1" data-rule="subtitleSize" ${i18nAttr("placeholder", "Auto")}><small>px</small></span></label>
+      <label class="rules-field"><span ${i18nText("Text size")}></span><span class="rules-input"><input type="number" min="10" max="80" step="1" data-rule="bodySize" ${i18nAttr("placeholder", "Auto")}><small>px</small></span></label>
+      <label class="rules-field"><span ${i18nText("Title font")}></span><select data-rule="headingFont">${fontOptions("Auto")}</select></label>
+      <label class="rules-field"><span ${i18nText("Text font")}></span><select data-rule="bodyFont">${fontOptions("Auto")}</select></label>
       <label class="rules-field rules-notes"><span ${i18nText("Other rules for the AI (one per line)")}></span><textarea rows="2" data-rule="notes" ${i18nAttr("placeholder", "e.g. One idea per slide. Never more than 4 bullet points. Always cite the source of figures.")}></textarea></label>
     </div>`;
 }
@@ -45,7 +45,7 @@ export function readRules(container: HTMLElement): DeckRules | undefined {
 
 /** One-line summary, e.g. "Titles 40 px · subtitles 32 px · Georgia". */
 export function rulesSummary(rules: DeckRules | undefined): string {
-  if (!rules) return t("Graphic style defaults");
+  if (!rules) return t("Auto");
   const parts: string[] = [];
   if (rules.titleSize) parts.push(t("titles {size} px", { size: rules.titleSize }));
   if (rules.subtitleSize) parts.push(t("subtitles {size} px", { size: rules.subtitleSize }));

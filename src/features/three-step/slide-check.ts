@@ -15,7 +15,7 @@ export interface SlideIssue {
 export function findStaticSlideIssues(html: string): SlideIssue[] {
   const issues: SlideIssue[] = [];
   const withoutComments = html.replace(/<!--[\s\S]*?-->/g, "");
-  if (/\b(?:setInterval|requestAnimationFrame\s*\(\s*(?:next|advance|step))/i.test(withoutComments)) {
+  if (/\b(?:setInterval|requestAnimationFrame\s*\(\s*(?:next|advance)(?:Slide|Step)?\b)/i.test(withoutComments)) {
     issues.push({ kind: "navigation", message: "The slide runs a timer (setInterval) to move through its content. Remove it: PMaker reveals content with data-step only." });
   }
   const buttons = [...withoutComments.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi)]

@@ -112,21 +112,23 @@ export function buildAiPrompt(options: AiPromptOptions, context: AiPromptContext
   const animationInstructions: Record<AnimationLevel, string> = {
     0: "Static: no CSS animation at all.",
     1: "Light: the main elements enter with the deck's animation kit (pm-anim-rise / pm-anim-fade, staggered with pm-delay-*). At most one discreet ambient loop.",
-    2: "Balanced: a living slide. Staggered entrances for the main elements, plus one or two animated illustrations that carry the message (a diagram whose lines draw themselves, bars or KPIs that grow, a flow that moves, a gently floating or orbiting visual).",
-    3: "Rich: a strongly animated slide, like a motion-design frame. Staggered entrances, several animated illustrations (drawn SVG diagrams, flowing connections, orbits, waves, pulses), all purposeful and readable."
+    2: "Balanced: a living slide. Staggered entrances for the main elements, plus one animated illustration that carries the message (a diagram whose lines draw themselves, bars or KPIs that grow, a flow that moves).",
+    3: "Rich: the slide is built around one animated illustration that explains the idea by itself, like a motion-design frame, with staggered entrances around it. The motion demonstrates the content (a value travelling along a real curve with its live percentage, a counter counting up to the real figure, a process whose parts light up in order, a before/after that transforms), never decoration for its own sake."
   };
-  // What makes motion look crafted rather than generic (learnt from hand-made decks).
-  const sceneCraft = "MOTION CRAFT: build the animated illustration as a layered scene with depth, not one moving icon. " +
-    "Back layer: a faint motif (≤ 8 % opacity: large glyphs, a dotted ring, a soft colour disc) that breathes or orbits very slowly. " +
-    "Middle layer: connections — dashed lines that flow (pm-anim-flow), dotted orbit rings, and a small dot travelling along a line (pm-anim-travel with the same path). " +
-    "Front layer: 2 to 4 floating cards with soft shadows (pm-soft-shadow, or an SVG feGaussianBlur shadow) showing realistic miniature content from the topic (a real word, a number, a tiny chart, a mini UI with a title bar) instead of abstract shapes. " +
-    "Give neighbours different motions and rhythms (pm-anim-float, pm-anim-drift, pm-anim-hover, pm-delay-*) so nothing moves in sync; keep motion slow (5–40 s loops) and small (≤ 13 px, ≤ 2°). " +
-    "Mock-ups of apps or dashboards look best with a title bar, real-looking data and a slight perspective (pm-tilt). Text stays perfectly still and readable.";
+  // What made the hand-made decks better: the motion IS the argument (MeMo: a dot rides the
+  // forgetting curve with its live recall %), not a decorative recipe repeated on every slide.
+  const sceneCraft = "MOTION THAT EXPLAINS — the difference between a crafted slide and a generic one. " +
+    "1) Before coding, choose a visual metaphor of THIS slide's idea and write it as the first line inside <body>: <!-- DESIGN: layout=…, metaphor=…, motion=… -->. The metaphor is drawn from the content (a curve, a funnel, a scale, a timeline, a map, a machine, a mini UI of the product…), not a generic set of cards. " +
+    "2) The main animation shows the idea happening: it moves real elements of the diagram, with real values. You may write a small script with requestAnimationFrame for it (a point following an SVG path with getPointAtLength, a number counting up, a gauge filling, a live label that changes with the motion), looped calmly (4–8 s per cycle with a pause); it never moves through the slide's content and never handles clicks or keys. CSS animations (the deck kit or your own @keyframes) for everything else. " +
+    "3) Steps change the illustration's state (a new part appears, a part is highlighted, the caption beside it is replaced) rather than stacking more bullet cards. " +
+    "4) Few words on the slide: a short title and short captions next to the visual; full sentences belong in the speaker notes. " +
+    "5) Depth is a bonus, not the goal: at most one faint background motif (≤ 8 % opacity, very slow), and floating cards only when each one shows a NEW concrete detail from the content — never a card that repeats the title, a point or another card. Neighbours never move in sync; text never moves once it is in place.";
   const motionInstruction = animationInstructions[options.animation.level] + (options.animation.level >= 2 ? " " + sceneCraft : "") + " " + (options.animation.steps
     ? "Reveal the content progressively with PMaker steps (see STEPS below): put data-step=\"1\", data-step=\"2\"… on the elements that appear one after another. Each step should add one meaningful piece of information; entrance animations on a step element play when it is revealed."
     : "Do not use data-step: everything is visible when the slide opens.") +
     (options.operation === "modify" ? " This is a modification: keep the slide's existing animations and data-step reveals unless the request asks to change them; apply the level above only to what you add or change." : "") +
-    (options.animation.level > 0 ? " Animations are pure CSS (the theme's animation kit or your own @keyframes): ambient loops are welcome, JavaScript timers are not. Each animated illustration is its own block (data-pm-block=\"anim-…\")." : "");
+    (options.animation.level === 1 ? " Animations are pure CSS (the theme's animation kit or your own @keyframes)." : "") +
+    (options.animation.level > 0 ? " Never chain setTimeout / setInterval to move through the content. Each animated illustration is its own block (data-pm-block=\"anim-…\")." : "");
 
   const editBlocks = options.operation === "modify" && options.modifyFormat !== "document";
   const operationInstruction = editBlocks

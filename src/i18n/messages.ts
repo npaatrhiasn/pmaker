@@ -721,7 +721,17 @@ export const messages = {
   "Save a copy (.pmaker)": { fr: "Enregistrer une copie (.pmaker)", it: "Salva una copia (.pmaker)" },
   "Style and colours": { fr: "Style et couleurs", it: "Stile e colori" },
   "Text colour": { fr: "Couleur du texte", it: "Colore del testo" },
-  "When this element appears": { fr: "Quand cet élément apparaît", it: "Quando appare questo elemento" }
+  "When this element appears": { fr: "Quand cet élément apparaît", it: "Quando appare questo elemento" },
+  "Check it, then go on to the design.": { fr: "Vérifiez-le, puis passez au design.", it: "Controllatelo, poi passate al design." },
+  "Every slide has its content.": { fr: "Toutes les diapos ont leur contenu.", it: "Tutte le slide hanno il loro contenuto." },
+  "I already have a plan": { fr: "J'ai déjà un plan", it: "Ho già un piano" },
+  "Leave the number empty to let the AI choose.": { fr: "Laissez le nombre vide pour que l'IA choisisse.", it: "Lasciate vuoto il numero perché scelga l'IA." },
+  "Next: design": { fr: "Étape suivante : design", it: "Passo successivo: design" },
+  "Paste the text to present, then ask for the plan.": { fr: "Collez le texte à présenter, puis demandez le plan.", it: "Incollate il testo da presentare, poi chiedete il piano." },
+  "Plan read: {count} slides. Check it, then create the slides.": { fr: "Plan lu : {count} diapos. Vérifiez-le, puis créez les diapos.", it: "Piano letto: {count} slide. Controllatelo, poi create le slide." },
+  "See the plan": { fr: "Voir le plan", it: "Vedi il piano" },
+  "{count} slide(s) still without content.": { fr: "{count} diapo(s) encore sans contenu.", it: "{count} slide ancora senza contenuto." },
+  "Paste the AI's answer, or write the plan: one line per slide.": { fr: "Collez la réponse de l'IA, ou écrivez le plan : une ligne par diapo.", it: "Incollate la risposta dell'IA, o scrivete il piano: una riga per slide." }
 } as const satisfies Record<string, { fr: string; it: string }>;
 
 export type MessageKey = keyof typeof messages;

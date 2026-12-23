@@ -81,6 +81,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       <div class="creation-options">
         <button type="button" class="creation-option" data-panel="style" aria-expanded="false"></button>
         <button type="button" class="creation-option" data-panel="animation" aria-expanded="false"></button>
+        <button type="button" class="creation-option" data-panel="rules" aria-expanded="false"></button>
         <span class="creation-spacer"></span>
         <button type="button" class="creation-run-all">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8-1.8 5.2-1.8-5.2L5 10l5.2-1.8L12 3Z"></path></svg>
@@ -88,10 +89,6 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
         </button>
         <div class="creation-panel" hidden></div>
       </div>
-      <details class="creation-rules">
-        <summary><span ${i18nText("Presentation rules")}></span> <small class="creation-rules-summary"></small></summary>
-        <div class="creation-rules-form"></div>
-      </details>
       <p class="creation-status" role="status" aria-live="polite"></p>
       <div class="creation-body"></div>
     </div>
@@ -108,24 +105,19 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
   const panel = dialog.querySelector<HTMLElement>(".creation-panel")!;
   const optionButtons = dialog.querySelectorAll<HTMLButtonElement>(".creation-option");
   /** Which options are unfolded under the bar (over the content, so it keeps its room). */
-  let openPanel: "style" | "animation" | undefined;
+  let openPanel: "style" | "animation" | "rules" | undefined;
 
-  const rulesBox = dialog.querySelector<HTMLDetailsElement>(".creation-rules")!;
-  const rulesSummaryText = dialog.querySelector<HTMLElement>(".creation-rules-summary")!;
   let rulesTimer: number | undefined;
-  /** Presentation rules, set before generating (sizes, fonts, rules for the AI). */
-  function renderRules(): void {
-    const form = dialog.querySelector<HTMLElement>(".creation-rules-form")!;
-    const rules = host.rules();
-    form.innerHTML = rulesFormHtml();
-    applyTranslations(form);
-    rulesSummaryText.textContent = rulesSummary(rules);
-    // Open by default on a new presentation, so the rules are set first.
-    rulesBox.open = !rules && listCreationSlides(host.document()!).length === 0;
-    bindRulesForm(form, rules, (next) => {
-      rulesSummaryText.textContent = rulesSummary(next);
+  /** Presentation rules (sizes, fonts, rules for the AI), unfolded over the content like the other options. */
+  function renderRulesPanel(): void {
+    panel.innerHTML = rulesFormHtml();
+    applyTranslations(panel);
+    bindRulesForm(panel, host.rules(), (next) => {
       window.clearTimeout(rulesTimer);
-      rulesTimer = window.setTimeout(() => host.setRules(next), 350);
+      rulesTimer = window.setTimeout(() => {
+        host.setRules(next);
+        renderOptions();
+      }, 350);
     });
   }
 
@@ -136,7 +128,9 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       button.setAttribute("aria-expanded", String(openPanel === kind));
       button.innerHTML = kind === "style"
         ? `<span>${esc(t("Graphic style"))}</span><strong>${esc(graphicStyleName(theme))}</strong><span class="creation-swatches" aria-hidden="true">${paletteSwatches(theme.palette)}</span>`
-        : `<span>${esc(t("Animation"))}</span><strong>${esc(t(ANIMATION_LEVEL_NAMES[animation.level]))}</strong>`;
+        : kind === "rules"
+          ? `<span>${esc(t("Presentation rules"))}</span><strong>${esc(theme.rules ? rulesSummary(theme.rules) : t("Auto"))}</strong>`
+          : `<span>${esc(t("Animation"))}</span><strong>${esc(t(ANIMATION_LEVEL_NAMES[animation.level]))}</strong>`;
     });
   }
 
@@ -163,7 +157,8 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
         animation = choice;
         renderOptions();
       });
-    } else panel.replaceChildren();
+    } else if (openPanel === "rules") renderRulesPanel();
+    else panel.replaceChildren();
   }
 
   function setPanel(next: typeof openPanel): void {
@@ -172,7 +167,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     renderPanel();
   }
   optionButtons.forEach((button) => button.addEventListener("click", () => {
-    const kind = button.dataset.panel as "style" | "animation";
+    const kind = button.dataset.panel as "style" | "animation" | "rules";
     setPanel(openPanel === kind ? undefined : kind);
   }));
   dialog.addEventListener("pointerdown", (event) => {
@@ -186,6 +181,8 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     button?.focus();
   });
   let slideCount = 0;
+  /** The structure step shows the source text first, then the plan. */
+  let structurePart: "source" | "plan" = "source";
   let animation: AnimationChoice = loadAnimationChoice();
   const checks = new Map<string, SlideIssue[]>();
   /** The unfolded slide rows, with what was typed in them. */
@@ -249,29 +246,82 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     const pristine = totalSlides <= 1 && Object.keys(content.slides).length === 0;
     const outline = parseOutlineText(outlineText, t("Chapter 1"));
     const count = outline.reduce((sum, chapter) => sum + chapter.slides.length, 0);
-    body.innerHTML = `
-      <label class="creation-field">
-        <span>${esc(t("Source text"))}</span>
-        <textarea class="creation-source" rows="7" placeholder="${esc(t("Paste the text to present: notes, an article, a report…"))}"></textarea>
-      </label>
-      <div class="creation-row">
-        <label class="creation-inline">
-          <span>${esc(t("Number of slides"))}</span>
-          <select class="app-settings-select creation-count">
-            <option value="0">${esc(t("Automatic"))}</option>
-            ${[3, 5, 8, 10, 12, 15].map((value) => `<option value="${value}">${value}</option>`).join("")}
-          </select>
+    // One thing at a time: the source text first, then the plan.
+    if (structurePart === "source") {
+      body.innerHTML = `
+        <p class="creation-substep"><b>1a</b> ${esc(t("Paste the text to present, then ask for the plan."))}</p>
+        <label class="creation-field">
+          <span>${esc(t("Source text"))}</span>
+          <textarea class="creation-source" rows="12" placeholder="${esc(t("Paste the text to present: notes, an article, a report…"))}"></textarea>
         </label>
-        <span class="creation-spacer"></span>
-        <button type="button" class="button ${connected ? "button-secondary" : "button-primary"} creation-copy-outline">${esc(t("Copy the plan prompt"))}</button>
-        ${connected ? `<button type="button" class="button button-primary creation-ask-outline" ${busy ? "disabled" : ""}>${esc(t("Propose the plan with Claude"))}</button>` : ""}
-      </div>
+        <div class="creation-row">
+          <label class="creation-inline">
+            <span>${esc(t("Number of slides"))}</span>
+            <input type="number" class="app-settings-select creation-count" min="1" max="60" step="1" placeholder="${esc(t("Auto"))}">
+          </label>
+          <span class="creation-spacer"></span>
+          <button type="button" class="button button-secondary creation-to-plan">${esc(outlineText.trim() ? t("See the plan") : t("I already have a plan"))} →</button>
+          <button type="button" class="button ${connected ? "button-secondary" : "button-primary"} creation-copy-outline">${esc(t("Copy the plan prompt"))}</button>
+          ${connected ? `<button type="button" class="button button-primary creation-ask-outline" ${busy ? "disabled" : ""}>${esc(t("Propose the plan with Claude"))}</button>` : ""}
+        </div>
+        <small class="creation-hint">${esc(t("Leave the number empty to let the AI choose."))}</small>
+      `;
+      const source = body.querySelector<HTMLTextAreaElement>(".creation-source")!;
+      const countInput = body.querySelector<HTMLInputElement>(".creation-count")!;
+      source.value = content.sourceText;
+      countInput.value = slideCount ? String(slideCount) : "";
+      const saveSource = (): void => {
+        const current = readDeckContent(host.document()!);
+        if (current.sourceText === source.value) return;
+        current.sourceText = source.value;
+        writeDeckContent(host.document()!, current);
+        host.changed({ coalesceKey: "creation-source" });
+      };
+      source.addEventListener("change", saveSource);
+      countInput.addEventListener("input", () => {
+        const value = Math.round(Number(countInput.value));
+        slideCount = Number.isFinite(value) && value > 0 ? Math.min(60, value) : 0;
+      });
+      body.querySelector(".creation-to-plan")?.addEventListener("click", () => {
+        saveSource();
+        structurePart = "plan";
+        render();
+      });
+      body.querySelector(".creation-copy-outline")!.addEventListener("click", () => {
+        if (!source.value.trim()) {
+          setStatus(t("Paste the source text first."), "error");
+          source.focus();
+          return;
+        }
+        saveSource();
+        void copyPrompt(() => buildOutlinePrompt({
+          sourceText: source.value,
+          deckTitle: host.document()!.manifest.title,
+          language: language(),
+          slideCount
+        }), t("Plan prompt copied. Paste the AI's answer in the Plan field.")).then((copied) => {
+          if (!copied) return;
+          structurePart = "plan";
+          render();
+          body.querySelector<HTMLTextAreaElement>(".creation-outline")?.focus();
+        });
+      });
+      body.querySelector(".creation-ask-outline")?.addEventListener("click", () => {
+        saveSource();
+        void askOutline(source.value);
+      });
+      return;
+    }
+
+    body.innerHTML = `
+      <p class="creation-substep"><b>1b</b> ${esc(t("Paste the AI's answer, or write the plan: one line per slide."))}</p>
       <label class="creation-field">
         <span>${esc(t("Plan — one line per slide, editable"))}</span>
-        <textarea class="creation-outline" rows="10" spellcheck="false" placeholder="${esc(t("# Chapter\n- Slide title :: what the slide must convey\n\nYou can also paste the AI's answer here."))}"></textarea>
+        <textarea class="creation-outline" rows="14" spellcheck="false" placeholder="${esc(t("# Chapter\n- Slide title :: what the slide must convey\n\nYou can also paste the AI's answer here."))}"></textarea>
         <small class="creation-hint">${esc(t("For a slide with a video, add [VIDEO: what it shows] at the end of its line."))}</small>
       </label>
       <div class="creation-row">
+        <button type="button" class="button button-secondary creation-to-source">← ${esc(t("Source text"))}</button>
         <label class="creation-check" ${pristine ? "hidden" : ""}>
           <input type="checkbox" class="creation-replace">
           <span>${esc(t("Replace the existing slides (a backup copy is kept in the .pmaker)"))}</span>
@@ -280,60 +330,37 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
         <button type="button" class="button button-primary creation-create" ${count ? "" : "disabled"}>${esc(createLabel(count))}</button>
       </div>
     `;
-    const source = body.querySelector<HTMLTextAreaElement>(".creation-source")!;
-    const countSelect = body.querySelector<HTMLSelectElement>(".creation-count")!;
     const outlineInput = body.querySelector<HTMLTextAreaElement>(".creation-outline")!;
     const createButton = body.querySelector<HTMLButtonElement>(".creation-create")!;
-    source.value = content.sourceText;
-    countSelect.value = String(slideCount);
     outlineInput.value = outlineText;
-
-    source.addEventListener("change", () => {
-      const current = readDeckContent(host.document()!);
-      current.sourceText = source.value;
-      writeDeckContent(host.document()!, current);
-      host.changed({ coalesceKey: "creation-source" });
-    });
-    countSelect.addEventListener("change", () => {
-      slideCount = Number(countSelect.value) || 0;
-    });
-    outlineInput.addEventListener("input", () => {
-      outlineText = outlineInput.value;
+    const refreshCount = (): void => {
       const total = parseOutlineText(outlineText, t("Chapter 1")).reduce((sum, chapter) => sum + chapter.slides.length, 0);
       createButton.disabled = total === 0;
       createButton.textContent = createLabel(total);
-    });
-    // A pasted JSON answer becomes the editable text format.
-    outlineInput.addEventListener("blur", () => {
-      if (!/^\s*[{`]/.test(outlineInput.value)) return;
+    };
+    // A pasted JSON answer becomes the editable text format at once.
+    const convertJson = (): boolean => {
+      if (!/^\s*[{`]/.test(outlineInput.value)) return false;
       const parsed = parseOutlineAnswer(outlineInput.value, t("Chapter 1"));
-      if (parsed.length) {
-        outlineText = formatOutlineText(parsed);
-        outlineInput.value = outlineText;
-        outlineInput.dispatchEvent(new Event("input"));
-      }
+      if (!parsed.length) return false;
+      outlineText = formatOutlineText(parsed);
+      outlineInput.value = outlineText;
+      const total = parsed.reduce((sum, chapter) => sum + chapter.slides.length, 0);
+      setStatus(t("Plan read: {count} slides. Check it, then create the slides.", { count: total }), "success");
+      return true;
+    };
+    outlineInput.addEventListener("input", () => {
+      outlineText = outlineInput.value;
+      convertJson();
+      refreshCount();
     });
-    body.querySelector(".creation-copy-outline")!.addEventListener("click", () => {
-      if (!source.value.trim()) {
-        setStatus(t("Paste the source text first."), "error");
-        source.focus();
-        return;
-      }
-      void copyPrompt(() => buildOutlinePrompt({
-        sourceText: source.value,
-        deckTitle: host.document()!.manifest.title,
-        language: language(),
-        slideCount
-      }), t("Plan prompt copied. Paste the AI's answer in the Plan field.")).then((copied) => {
-        if (copied) outlineInput.focus();
-      });
-    });
-    body.querySelector(".creation-ask-outline")?.addEventListener("click", () => {
-      void askOutline(source.value);
+    body.querySelector(".creation-to-source")!.addEventListener("click", () => {
+      structurePart = "source";
+      render();
     });
     createButton.addEventListener("click", () => {
       const replace = pristine || body.querySelector<HTMLInputElement>(".creation-replace")!.checked;
-      createFromOutline(parseOutlineAnswer(outlineInput.value, t("Chapter 1")), replace, source.value);
+      createFromOutline(parseOutlineAnswer(outlineInput.value, t("Chapter 1")), replace, readDeckContent(host.document()!).sourceText);
       step = "content";
       render();
     });
@@ -374,8 +401,30 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
             </div>
           </li>`).join("")}
       </ol>
+      <div class="creation-row creation-next-row">
+        <span class="creation-hint">${esc(missing ? t("{count} slide(s) still without content.", { count: missing }) : t("Every slide has its content."))}</span>
+        <span class="creation-spacer"></span>
+        <button type="button" class="button ${missing ? "button-secondary" : "button-primary"} creation-next-design">${esc(t("Next: design"))} →</button>
+      </div>
     `;
+    body.querySelector(".creation-next-design")!.addEventListener("click", () => {
+      step = "design";
+      setStatus("");
+      render();
+    });
     const pasteBox = body.querySelector<HTMLElement>(".creation-paste")!;
+    // The answer is applied as soon as a complete JSON is pasted.
+    pasteBox.querySelector("textarea")!.addEventListener("input", (event) => {
+      const value = (event.currentTarget as HTMLTextAreaElement).value;
+      if (!/^\s*[{`]/.test(value)) return;
+      try {
+        const count = applyContentAnswer(value, slides.map((item) => item.slide.id));
+        render();
+        setStatus(t("Content applied to {count} slides.", { count }) + " " + t("Check it, then go on to the design."), "success");
+      } catch {
+        // Not complete yet: "Apply the answer" stays available and explains what is wrong.
+      }
+    });
     body.querySelector(".creation-toggle-paste")!.addEventListener("click", () => {
       pasteBox.hidden = !pasteBox.hidden;
       if (!pasteBox.hidden) pasteBox.querySelector("textarea")!.focus();
@@ -723,6 +772,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       const outline = await outlineWithClaude(context, prompt);
       if (host.document() !== startDocument) return;
       outlineText = formatOutlineText(outline);
+      structurePart = "plan";
       setStatus(t("Plan proposed: check it, edit it, then create the slides."), "success");
       if (dialog.open) render();
     });
@@ -877,7 +927,6 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       setStatus("");
       setPanel(undefined);
       render();
-      renderRules();
       if (!dialog.open) dialog.showModal();
     },
     close() {

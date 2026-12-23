@@ -4281,9 +4281,9 @@ html[data-pmaker-theme="dark"] body {
 .rules-notes { grid-column: 1 / -1; }
 .rules-notes textarea { resize: vertical; }
 .style-rules-intro { margin: -4px 0 10px; color: var(--muted); font-size: 12px; }
-.creation-rules { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: var(--surface-soft); }
-.creation-rules summary { padding: 10px 0; font-size: 13px; font-weight: 700; cursor: pointer; }
-.creation-rules summary small { margin-left: 6px; color: var(--muted); font-weight: 500; }
+.creation-rules-unused { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: var(--surface-soft); }
+.creation-rules-unused summary { padding: 10px 0; font-size: 13px; font-weight: 700; cursor: pointer; }
+.creation-rules-unused summary small { margin-left: 6px; color: var(--muted); font-weight: 500; }
 .creation-rules[open] { padding-bottom: 14px; }
 @media (max-width: 760px) { .rules-form { grid-template-columns: 1fr 1fr; } }
 
@@ -4320,3 +4320,10 @@ html[data-pmaker-theme="dark"] body {
 .presenter-dialog.quick-start-dialog { width: min(860px, calc(100vw - 32px)); max-width: none; }
 .quick-start-style .style-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .quick-start-style .style-palettes { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+
+/* Create in 3 steps: one thing at a time */
+.creation-substep { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.creation-substep b { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--accent-soft, rgba(15, 118, 110, .12)); color: var(--accent, #0f766e); font-size: 11px; }
+.creation-count[type="number"] { width: 84px; }
+.creation-next-row { position: sticky; bottom: 0; padding: 10px 0 2px; background: var(--surface); border-top: 1px solid var(--line); }
+.creation-panel[data-panel="rules"] { padding: 14px; }

@@ -1,10 +1,7 @@
-import { createDefaultTheme, type DeckRules, type DeckTheme } from "../../core/model/deck-theme";
+import { createDefaultTheme, type DeckTheme } from "../../core/model/deck-theme";
 import { applyTranslations, i18nAttr, i18nText } from "../../i18n/i18n";
 import { bindRulesForm, readRules, rulesFormHtml } from "../deck-style/rules-form";
 import { bindStylePicker, stylePickerHtml } from "../deck-style/style-picker";
-
-/** Good starting values for the presentation rules; all can be changed or cleared. */
-export const QUICK_START_RULES: DeckRules = { titleSize: 44, subtitleSize: 26, bodySize: 20 };
 
 /**
  * Quick start of a blank presentation: title, graphic style, palette and the
@@ -54,7 +51,8 @@ export function openNewPresentationDialog(
   const input = dialog.querySelector<HTMLInputElement>("#new-presentation-name")!;
   const styleBox = dialog.querySelector<HTMLElement>(".quick-start-style")!;
   const rulesBox = dialog.querySelector<HTMLElement>(".quick-start-rules")!;
-  let theme: DeckTheme = { ...createDefaultTheme(), rules: { ...QUICK_START_RULES } };
+  // Rules start on Auto: the graphic style decides until the person sets a value.
+  let theme: DeckTheme = createDefaultTheme();
   let created = false;
 
   const renderStyle = (): void => {

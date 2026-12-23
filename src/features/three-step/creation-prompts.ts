@@ -132,7 +132,8 @@ export function parseContentAnswer(answer: string, ids: string[]): Map<string, S
 export function buildDesignRequest(content: SlideContent, language: string | undefined): string {
   return [
     "STEP 3 OF 3 — DESIGN. Turn the validated content below into the finished slide.",
-    `Use exactly this text, in ${languageName(language)}: you may shorten a point slightly to fit, but do not add facts, change figures or drop a point.`,
+    `Use this content, in ${languageName(language)}: keep every fact and figure, add none and change none.`,
+    "The key points are what the audience must understand, not text to paste: show them rather than list them. A point may become a labelled part of a diagram, a value on a chart, a step of a process or a short caption (8 words or fewer). Use a plain list only when nothing visual can carry the idea, and keep the slide light: the full wording is in the speaker notes.",
     "Choose the composition that best serves the content (title slide, comparison, timeline, key figure, process…) and stay consistent with the deck style.",
     "Do not show the speaker notes on the slide. Keep every text inside the canvas and outside the reserved overlay areas.",
     "",
