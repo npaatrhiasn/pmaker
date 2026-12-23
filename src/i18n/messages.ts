@@ -458,7 +458,7 @@ export const messages = {
   "Copy the prompt to paste in any AI (ChatGPT, Claude.ai…)": { fr: "Copier le prompt à coller dans n'importe quelle IA (ChatGPT, Claude.ai…)", it: "Copia il prompt da incollare in qualsiasi IA (ChatGPT, Claude.ai…)" },
   "Generate everything in one click": { fr: "Tout générer en un clic", it: "Genera tutto in un clic" },
   "The AI writes the plan, the content and the design of every slide from your text. You can stop it or edit at any time.": { fr: "L'IA rédige le plan, le contenu et le design de chaque slide à partir de votre texte. Vous pouvez l'arrêter ou modifier à tout moment.", it: "L'IA scrive la scaletta, il contenuto e il design di ogni slide dal tuo testo. Puoi fermarlo o modificare in qualsiasi momento." },
-  "Connect the AI first (button at the top right)": { fr: "Connectez d'abord l'IA (bouton en haut à droite)", it: "Collega primall'IA (pulsante in alto a destra)" },
+  "Connect the AI first (button at the top right)": { fr: "Connectez d'abord l'IA (bouton en haut à droite)", it: "Collega prima l'IA (pulsante in alto a destra)" },
   "Create in 3 steps": { fr: "Créer en 3 étapes", it: "Crea in 3 fasi" },
   "Apply to all slides": { fr: "Appliquer à toutes les slides", it: "Applica a tutte le slide" },
   "Claude": { fr: "Claude", it: "Claude" },
