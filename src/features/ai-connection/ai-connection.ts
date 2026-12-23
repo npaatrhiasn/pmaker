@@ -4,7 +4,7 @@ import {
   type ClaudeEffort
 } from "../../adapters/ai/claude-api-generator";
 import { ClaudeCodeLocalGenerator } from "../../adapters/ai/claude-code-local-generator";
-import { COMPATIBLE_PROVIDERS, OpenAiCompatibleGenerator, type CompatibleProvider } from "../../adapters/ai/openai-compatible-generator";
+import { COMPATIBLE_PROVIDERS, OpenAiCompatibleGenerator, relayAvailable, type CompatibleProvider } from "../../adapters/ai/openai-compatible-generator";
 import type { AiGenerator } from "../../core/ports/ai-generator";
 
 /** The Claude subscription goes through a bridge that only `npm run dev` starts: a published PMaker does not offer it. */
@@ -66,6 +66,7 @@ export class AiConnection {
   private settings: AiConnectionSettings;
   private readonly apiKeys = new Map<AiProvider, string>();
   private state: AiConnectionState = "off";
+  private relay = false;
   private detail = "";
   private readonly listeners = new Set<() => void>();
 
@@ -148,6 +149,7 @@ export class AiConnection {
       return this.state;
     }
     const provider = this.settings.provider;
+    this.relay = await relayAvailable();
     try {
       await this.apiGenerator()!.check();
       if (this.settings.mode === mode && this.settings.provider === provider) this.setState("connected", "");
@@ -176,7 +178,7 @@ export class AiConnection {
     if (!this.apiKey) return undefined;
     const { provider, model, effort } = this.settings;
     if (provider === "anthropic") return new ClaudeApiGenerator({ apiKey: this.apiKey, model, effort });
-    return new OpenAiCompatibleGenerator({ provider, apiKey: this.apiKey, model, viaDevProxy: import.meta.env.DEV });
+    return new OpenAiCompatibleGenerator({ provider, apiKey: this.apiKey, model, viaRelay: this.relay });
   }
 
   private setState(state: AiConnectionState, detail: string): void {

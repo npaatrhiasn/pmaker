@@ -57,16 +57,17 @@ export class ProviderHttpError extends Error {
 
 /**
  * Calls an OpenAI-compatible chat API from the browser with the person's key.
- * Under `npm run dev`, the call goes through the local Vite server (same
- * origin), which forwards it: some providers refuse direct browser calls.
+ * When a relay is available (the Vite server under `npm run dev`, or the
+ * Cloudflare Pages Function in functions/api/ai), the call goes to the page's
+ * own origin, which forwards it: some providers refuse direct browser calls.
  * The key is sent only to the provider; it is never written in a .pmaker file.
  */
 export class OpenAiCompatibleGenerator implements AiGenerator {
-  constructor(private readonly settings: { provider: CompatibleProvider; apiKey: string; model: string; viaDevProxy: boolean }) {}
+  constructor(private readonly settings: { provider: CompatibleProvider; apiKey: string; model: string; viaRelay: boolean }) {}
 
   private url(path: string): string {
-    const { provider, viaDevProxy } = this.settings;
-    return (viaDevProxy ? `/__pmaker-ai/${provider}` : COMPATIBLE_PROVIDERS[provider].baseUrl) + path;
+    const { provider, viaRelay } = this.settings;
+    return (viaRelay ? `api/ai/${provider}` : COMPATIBLE_PROVIDERS[provider].baseUrl) + path;
   }
 
   private headers(): Record<string, string> {
@@ -139,4 +140,15 @@ async function errorText(response: Response): Promise<string> {
   } catch {
     return `HTTP ${response.status}`;
   }
+}
+
+let relayProbe: Promise<boolean> | undefined;
+
+/** True when the page's own server relays AI calls (dev server or Cloudflare Pages Function). */
+export function relayAvailable(): Promise<boolean> {
+  if (import.meta.env.DEV) return Promise.resolve(true);
+  relayProbe ??= fetch("api/ai/health")
+    .then(async (response) => response.ok && (await response.json() as { ok?: boolean }).ok === true)
+    .catch(() => false);
+  return relayProbe;
 }

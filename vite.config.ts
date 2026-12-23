@@ -11,11 +11,11 @@ const AI_PROVIDERS: Record<string, string> = {
   xai: "https://api.x.ai/v1"
 };
 const aiProxy = Object.fromEntries(Object.entries(AI_PROVIDERS).map(([name, target]) => [
-  `/__pmaker-ai/${name}`,
+  `/api/ai/${name}`,
   {
     target,
     changeOrigin: true,
-    rewrite: (path: string) => path.slice(`/__pmaker-ai/${name}`.length),
+    rewrite: (path: string) => path.slice(`/api/ai/${name}`.length),
     configure: (proxy: { on(event: "proxyReq", listener: (request: { removeHeader(name: string): void }) => void): void }) => {
       proxy.on("proxyReq", (request) => {
         request.removeHeader("origin");
