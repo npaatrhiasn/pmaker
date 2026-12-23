@@ -1,4 +1,5 @@
 import { bindRulesForm, rulesFormHtml, rulesSummary } from "../deck-style/rules-form";
+import { describeRules } from "../deck-style/theme-css";
 import { readDeckContent, writeDeckContent, type SlideContentFields } from "../../core/model/deck-content";
 import { applyTranslations, i18nAttr, i18nText, t } from "../../i18n/i18n";
 import { createStandaloneSlideDocument } from "../../adapters/preview/slide-preview-document";
@@ -587,7 +588,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     const panel = panels.get(slideId)!;
     const copied = await copyPrompt(() => {
       if (panel.mode === "improve") {
-        return buildImprovementPrompt({ ...improvement(slideId, panel.comment), html: readSlideHtml(host.document()!, slideId) ?? "" });
+        return buildImprovementPrompt({ ...improvement(slideId, panel.comment), html: readSlideHtml(host.document()!, slideId) ?? "", rules: describeRules(host.rules()) });
       }
       const { prompt } = designRequest(slideId, panel.mode, panel.comment);
       return panel.mode === "create" || panel.mode === "rebuild" ? withArtDirection(prompt) : prompt;
