@@ -65,7 +65,7 @@ export function mountAnnotateMode(layer: HTMLElement, panelHost: HTMLElement, ho
     <footer class="annotate-actions">
       <button type="button" class="button button-secondary annotate-copy" ${i18nText("Copy the prompt")}></button>
       <button type="button" class="button button-secondary annotate-paste-toggle" ${i18nText("Paste the answer")}></button>
-      <button type="button" class="button button-primary annotate-ask" ${i18nText("Apply with Claude")}></button>
+      <button type="button" class="button button-primary annotate-ask" ${i18nText("Apply with the AI")}></button>
     </footer>
   `;
   panelHost.append(panel);
@@ -268,7 +268,7 @@ export function mountAnnotateMode(layer: HTMLElement, panelHost: HTMLElement, ho
       if (!request) return;
       host.ask(request);
       reset();
-      setStatus(t("Claude is applying your annotations in the background…"), "info");
+      setStatus(t("The AI is applying your annotations in the background…"), "info");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error), "error");
     }

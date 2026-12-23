@@ -123,7 +123,7 @@ export function mountBlockAiDialog(appHost: HTMLElement, host: BlockAiDialogHost
       intro.textContent = ready
         ? t("The AI changes only the blocks you modified. The rest of the slide stays as it is, and PMaker checks it.")
         : t("The AI changes this block only. The rest of the slide stays as it is, and PMaker checks it.");
-      askButton.textContent = ready ? t("Harmonise with Claude") : t("Change with Claude");
+      askButton.textContent = ready ? t("Harmonise with the AI") : t("Change with the AI");
       askButton.hidden = !host.connectedLabel();
       if (changed) {
         instruction.value = "";

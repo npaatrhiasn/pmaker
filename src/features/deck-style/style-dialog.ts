@@ -118,7 +118,7 @@ export function mountStyleDialog(appHost: HTMLElement, host: StyleDialogHost): S
             <div class="style-ai-actions">
               <button type="button" class="button button-secondary style-ai-copy" ${i18nText("Copy the prompt")}></button>
               <button type="button" class="button button-secondary style-ai-paste-toggle" ${i18nText("Paste the answer")}></button>
-              <button type="button" class="button button-primary style-ai-ask" ${i18nText("Propose with Claude")}></button>
+              <button type="button" class="button button-primary style-ai-ask" ${i18nText("Propose with the AI")}></button>
             </div>
             <div class="style-ai-paste" hidden>
               <textarea rows="3" ${i18nAttr("placeholder", "Paste the AI's JSON answer here…")}></textarea>
@@ -247,7 +247,7 @@ export function mountStyleDialog(appHost: HTMLElement, host: StyleDialogHost): S
   });
 
   askButton.addEventListener("click", () => {
-    void host.runAiTask(t("Claude is creating a style…"), async (context) => {
+    void host.runAiTask(t("The AI is creating a style…"), async (context) => {
       const answer = await context.ask(STYLE_AI_SYSTEM, buildStylePrompt());
       applyAiAnswer(answer);
     });

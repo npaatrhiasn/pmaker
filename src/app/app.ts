@@ -52,7 +52,8 @@ import { createEmptyPmakerDocument } from "../core/use-cases/create-empty-pmaker
 import { initAppearance } from "../features/app-settings/appearance";
 import { i18nCredits } from "../features/app-settings/credits";
 import { openAppSettingsDialog } from "../features/app-settings/app-settings-dialog";
-import { AiConnection } from "../features/ai-connection/ai-connection";
+import { AiConnection, providerShortName } from "../features/ai-connection/ai-connection";
+import { ProviderHttpError } from "../adapters/ai/openai-compatible-generator";
 import { describeAiConnection, openAiConnectDialog } from "../features/ai-connection/ai-connect-dialog";
 import { ClaudeStopError } from "../adapters/ai/claude-api-generator";
 import { EditBlockError, hasEditBlocks, resolveSlideAnswer } from "../features/ai-prompt/edit-blocks";
@@ -674,12 +675,12 @@ export function mountApp(root: HTMLElement): void {
     const { state, mode } = aiConnection.getState();
     aiConnectButton.dataset.state = state;
     aiConnectLabel.textContent = state === "connected"
-      ? (mode === "subscription" ? t("Claude · subscription") : t("Claude · API key"))
+      ? (mode === "subscription" ? t("Claude · subscription") : `${providerShortName(aiConnection.getSettings().provider)} · ${t("API key")}`)
       : state === "checking"
-        ? t("Claude…")
+        ? t("AI…")
         : state === "error"
-          ? t("Claude: to check")
-          : t("Connect Claude");
+          ? t("AI: to check")
+          : t("Connect an AI");
     aiConnectButton.title = describeAiConnection(aiConnection);
   }
 
@@ -701,12 +702,12 @@ export function mountApp(root: HTMLElement): void {
   async function runAiTask(label: string, task: (context: AiTaskContext) => Promise<void>): Promise<boolean> {
     if (!session) return false;
     if (aiJob) {
-      showMessage(t("Claude is already working. Wait for it or cancel it first."), "error");
+      showMessage(t("The AI is already working. Wait for it or cancel it first."), "error");
       return false;
     }
     const generator = aiConnection.generator();
     if (!generator) {
-      showMessage(t("Claude is not connected."), "error");
+      showMessage(t("The AI is not connected."), "error");
       return false;
     }
     const job = {
@@ -797,14 +798,14 @@ export function mountApp(root: HTMLElement): void {
     if (!session) return;
     const startedSession = session;
     const title = findSlide(session.document.manifest, slideId)?.title?.trim() || t("current slide");
-    await runAiTask(t("Claude is writing “{title}”…", { title }), async (context) => {
+    await runAiTask(t("The AI is writing “{title}”…", { title }), async (context) => {
       const html = await askSlide(context, slideId, request);
       if (session !== startedSession) {
-        showMessage(t("Claude finished, but another presentation is open now: the result was not applied."), "error");
+        showMessage(t("The AI finished, but another presentation is open now: the result was not applied."), "error");
         return;
       }
       if (!writeSlideFile(slideId, html)) {
-        showMessage(t("The slide was deleted while Claude was working: the result was not applied."), "error");
+        showMessage(t("The slide was deleted while the AI was working: the result was not applied."), "error");
         return;
       }
       markDirty();
@@ -814,19 +815,25 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function describeAiError(error: unknown): string {
+    if (error instanceof ProviderHttpError && (error.status === 413 || error.status === 451)) {
+      return error.status === 451
+        ? t("The AI declined this request. Rephrase it and try again.")
+        : t("The answer was too long and was cut off. Ask for a simpler slide.");
+    }
     if (error instanceof ClaudeStopError) {
       return error.reason === "refusal"
-        ? t("Claude declined this request. Rephrase it and try again.")
+        ? t("The AI declined this request. Rephrase it and try again.")
         : t("The answer was too long and was cut off. Ask for a simpler slide.");
     }
     const status = (error as { status?: number } | null)?.status;
-    if (status === 401) return t("The API key was refused.");
-    if (status === 429) return t("Claude's usage limit is reached for now. Wait a moment and try again.");
+    if (status === 401 || status === 403) return t("The API key was refused.");
+    if (status === 402) return t("This AI account has no credit left. Add credit on the service's website, or use copy and paste.");
+    if (status === 429) return t("The AI's usage limit is reached for now. Wait a moment and try again.");
     if (status === 529 || (typeof status === "number" && status >= 500)) {
-      return t("Claude is overloaded. Try again in a moment.");
+      return t("The AI is overloaded. Try again in a moment.");
     }
     const message = error instanceof Error ? error.message : String(error);
-    return t("Claude could not finish: {reason}", { reason: message });
+    return t("The AI could not finish: {reason}", { reason: message });
   }
 
   const creationDialog = mountCreationDialog(appShell, {
@@ -931,9 +938,9 @@ export function mountApp(root: HTMLElement): void {
     if (!session) return;
     const issues = await measureSlideIssues("<!doctype html>\n" + createStandaloneSlideDocument(session.document, findSlide(session.document.manifest, slideId)?.file ?? "slides/slide.html", html, { withoutVideos: true }).documentElement.outerHTML, getPresentationLayoutConstraints(session.document.manifest, slideId));
     if (issues.some((issue) => issue.kind === "overlay")) {
-      showMessage(t("Claude updated “{title}”, but some text overlaps a header, footer or counter zone. Ask Claude to move it, or hide that overlay on this slide.", { title }), "error");
+      showMessage(t("The AI updated “{title}”, but some text overlaps a header, footer or counter zone. Ask the AI to move it, or hide that overlay on this slide.", { title }), "error");
     } else {
-      showMessage(t("Claude updated “{title}”. Ctrl+Z to go back.", { title }), "success");
+      showMessage(t("The AI updated “{title}”. Ctrl+Z to go back.", { title }), "success");
     }
   }
 
@@ -943,10 +950,10 @@ export function mountApp(root: HTMLElement): void {
     ask: (slideId, blockIds, instruction) => {
       const startedSession = session;
       const prompt = blockChangePrompt(slideId, blockIds, instruction);
-      void runAiTask(t("Claude is changing the block “{block}”…", { block: blockIds.join(", ") }), async (context) => {
+      void runAiTask(t("The AI is changing the block “{block}”…", { block: blockIds.join(", ") }), async (context) => {
         const answer = await context.ask(BLOCK_SYSTEM_PROMPT, prompt);
         if (session !== startedSession) {
-          showMessage(t("Claude finished, but another presentation is open now: the result was not applied."), "error");
+          showMessage(t("The AI finished, but another presentation is open now: the result was not applied."), "error");
           return;
         }
         applyBlockAnswer(slideId, blockIds, answer);
@@ -1026,10 +1033,10 @@ export function mountApp(root: HTMLElement): void {
     ask: (slideId, description) => {
       const startedSession = session;
       const prompt = newBlockPrompt(slideId, description);
-      void runAiTask(t("Claude is creating the block…"), async (context) => {
+      void runAiTask(t("The AI is creating the block…"), async (context) => {
         const answer = await context.ask(BLOCK_SYSTEM_PROMPT, prompt);
         if (session !== startedSession) {
-          showMessage(t("Claude finished, but another presentation is open now: the result was not applied."), "error");
+          showMessage(t("The AI finished, but another presentation is open now: the result was not applied."), "error");
           return;
         }
         addBlock(slideId, () => answer);
@@ -1089,10 +1096,10 @@ export function mountApp(root: HTMLElement): void {
         operation: "modify",
         fallback: buildAnnotationAiRequest(requestText, "document")
       };
-      void runAiTask(t("Claude is applying your annotations to “{title}”…", { title }), async (context) => {
+      void runAiTask(t("The AI is applying your annotations to “{title}”…", { title }), async (context) => {
         const html = await askSlide(context, slideId, request);
         if (session !== startedSession) {
-          showMessage(t("Claude finished, but another presentation is open now: the result was not applied."), "error");
+          showMessage(t("The AI finished, but another presentation is open now: the result was not applied."), "error");
           return;
         }
         if (!writeSlideFile(slideId, html)) throw new Error(t("The selected slide no longer exists."));

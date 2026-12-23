@@ -36,7 +36,7 @@ export function mountNewBlockDialog(appHost: HTMLElement, host: NewBlockDialogHo
       <footer class="dialog-actions">
         <button type="button" class="button button-secondary new-block-simple" ${i18nText("Simple text card")} ${i18nAttr("title", "Without AI: a card with a title and a text to fill in")}></button>
         <button type="button" class="button button-secondary new-block-copy" ${i18nText("Copy the prompt")}></button>
-        <button type="button" class="button button-primary new-block-ask" ${i18nText("Create with Claude")}></button>
+        <button type="button" class="button button-primary new-block-ask" ${i18nText("Create with the AI")}></button>
       </footer>
     </div>
   `;

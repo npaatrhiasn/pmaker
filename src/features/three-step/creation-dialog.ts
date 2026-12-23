@@ -230,7 +230,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     const busy = host.aiBusy();
     renderOptions();
     runAllButton.disabled = busy || !connected;
-    runAllButton.title = connected ? t("Claude writes the plan, the content and the design of every slide from your text. You can stop it or edit at any time.") : t("Connect Claude first (button at the top right)");
+    runAllButton.title = connected ? t("The AI writes the plan, the content and the design of every slide from your text. You can stop it or edit at any time.") : t("Connect the AI first (button at the top right)");
     dialog.querySelectorAll<HTMLButtonElement>(".creation-step").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.step === step);
       button.setAttribute("aria-current", button.dataset.step === step ? "step" : "false");
@@ -275,7 +275,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
           <span class="creation-spacer"></span>
           ${created ? "" : `<button type="button" class="button button-secondary creation-to-plan">${esc(outlineText.trim() ? t("See the plan") : t("I already have a plan"))} →</button>`}
           <button type="button" class="button ${connected ? "button-secondary" : "button-primary"} creation-copy-outline">${esc(t("Copy the plan prompt"))}</button>
-          ${connected ? `<button type="button" class="button button-primary creation-ask-outline" ${busy ? "disabled" : ""}>${esc(t("Propose the plan with Claude"))}</button>` : ""}
+          ${connected ? `<button type="button" class="button button-primary creation-ask-outline" ${busy ? "disabled" : ""}>${esc(t("Propose the plan with the AI"))}</button>` : ""}
         </div>
         <small class="creation-hint">${esc(t("Leave the number empty to let the AI choose."))}</small>
       `;
@@ -399,7 +399,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
         <button type="button" class="button ${connected ? "button-secondary" : "button-primary"} creation-copy-content">${esc(t("Copy the content prompt"))}</button>
         <button type="button" class="button button-secondary creation-toggle-paste">${esc(t("Paste the answer"))}</button>
         <span class="creation-spacer"></span>
-        ${connected ? `<button type="button" class="button button-primary creation-ask-content" ${busy ? "disabled" : ""}>${esc(missing ? t("Write the missing content with Claude ({count})", { count: missing }) : t("Rewrite all content with Claude"))}</button>` : ""}
+        ${connected ? `<button type="button" class="button button-primary creation-ask-content" ${busy ? "disabled" : ""}>${esc(missing ? t("Write the missing content with the AI ({count})", { count: missing }) : t("Rewrite all content with the AI"))}</button>` : ""}
       </div>
       <div class="creation-paste" hidden>
         <textarea rows="5" spellcheck="false" placeholder="${esc(t("Paste the AI's JSON answer here…"))}"></textarea>
@@ -496,7 +496,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     }
     const pending = slides.filter((item) => item.content.stage !== "design" || item.outdated);
     body.innerHTML = `
-      <details class="creation-help"><summary>${esc(t("How it works"))}</summary><p>${esc(t("Claude turns each slide's content into a finished slide in the deck style, away from the overlay areas. Each slide is checked (text out of the slide, cut off or over an overlay) and repaired once. Once designed, the HTML is the reference: later content changes are applied as targeted edits."))}</p></details>
+      <details class="creation-help"><summary>${esc(t("How it works"))}</summary><p>${esc(t("The AI turns each slide's content into a finished slide in the deck style, away from the overlay areas. Each slide is checked (text out of the slide, cut off or over an overlay) and repaired once. Once designed, the HTML is the reference: later content changes are applied as targeted edits."))}</p></details>
       <div class="creation-row">
         <span class="creation-hint">${esc(t("Design each slide, then “Improve” it as many times as you like, with your comments."))}</span>
         <span class="creation-spacer"></span>
@@ -527,7 +527,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
               <div class="creation-row">
                 <span class="creation-spacer"></span>
                 <button type="button" class="button ${connected || panel.copied ? "button-secondary" : "button-primary"} creation-copy-design" title="${esc(t("Copy the prompt to paste in any AI (ChatGPT, Claude.ai…)"))}">${esc(panel.copied ? t("Copy the prompt again") : t("Copy the prompt"))}</button>
-                ${connected ? `<button type="button" class="button button-primary creation-design" ${busy ? "disabled" : ""}>${esc(t("Do it with Claude"))}</button>` : ""}
+                ${connected ? `<button type="button" class="button button-primary creation-design" ${busy ? "disabled" : ""}>${esc(t("Do it with the AI"))}</button>` : ""}
               </div>
               ${panel.copied ? `
               <div class="creation-paste">
@@ -794,7 +794,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       return;
     }
     const startDocument = host.document();
-    await host.runAiTask(t("Claude is proposing the plan…"), async (context) => {
+    await host.runAiTask(t("The AI is proposing the plan…"), async (context) => {
       const outline = await outlineWithClaude(context, prompt);
       if (host.document() !== startDocument) return;
       outlineText = formatOutlineText(outline);
@@ -807,13 +807,13 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
   async function outlineWithClaude(context: AiTaskContext, prompt: string): Promise<OutlineChapter[]> {
     const answer = await context.ask(OUTLINE_SYSTEM_PROMPT, prompt);
     const outline = parseOutlineAnswer(answer, t("Chapter 1"));
-    if (outline.length === 0) throw new Error(t("Claude's answer contains no usable plan."));
+    if (outline.length === 0) throw new Error(t("The AI's answer contains no usable plan."));
     return outline;
   }
 
   async function runContent(slideIds: string[]): Promise<void> {
     const startDocument = host.document();
-    await host.runAiTask(t("Claude is writing the content of {count} slides…", { count: slideIds.length }), async (context) => {
+    await host.runAiTask(t("The AI is writing the content of {count} slides…", { count: slideIds.length }), async (context) => {
       await contentWithClaude(context, slideIds);
       if (host.document() === startDocument) setStatus(t("Content written. Check it, then go to step 3."), "success");
     });
@@ -826,7 +826,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     for (let start = 0; start < targets.length; start += 8) {
       const batch = targets.slice(start, start + 8);
       if (targets.length > 8) {
-        context.setLabel(t("Claude is writing the content ({from}–{to} of {total})…", { from: start + 1, to: start + batch.length, total: targets.length }));
+        context.setLabel(t("The AI is writing the content ({from}–{to} of {total})…", { from: start + 1, to: start + batch.length, total: targets.length }));
       }
       const answer = await context.ask(CONTENT_SYSTEM_PROMPT, contentPrompt(batch));
       if (host.document() !== startDocument) return;
@@ -837,7 +837,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
 
   async function runDesign(jobs: DesignJob[]): Promise<void> {
     if (jobs.length === 0) return;
-    await host.runAiTask(t("Claude is designing…"), async (context) => {
+    await host.runAiTask(t("The AI is designing…"), async (context) => {
       await designWithClaude(context, jobs);
     });
   }
@@ -853,8 +853,8 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       if (host.document() !== startDocument) return;
       const title = listCreationSlides(startDocument).find((item) => item.slide.id === job.slideId)?.slide.title ?? "";
       context.setLabel(jobs.length > 1
-        ? t("Claude is designing “{title}” ({index} of {total})…", { title, index: index + 1, total: jobs.length })
-        : t("Claude is designing “{title}”…", { title }));
+        ? t("The AI is designing “{title}” ({index} of {total})…", { title, index: index + 1, total: jobs.length })
+        : t("The AI is designing “{title}”…", { title }));
       const request = designRequest(job.slideId, job.mode, job.comment);
       const current = readSlideHtml(startDocument, job.slideId) ?? "";
       let html: string;
@@ -867,7 +867,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       }
       let issues = await checkSlide(job.slideId, html);
       if (issues.length) {
-        context.setLabel(t("Claude is correcting “{title}”…", { title }));
+        context.setLabel(t("The AI is correcting “{title}”…", { title }));
         try {
           const repair = repairRequest(job.slideId, html, issues);
           const repaired = resolveSlideAnswer(await context.ask(repair.system, repair.prompt), html);
@@ -906,7 +906,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       setStatus(t("Paste the source text first."), "error");
       return;
     }
-    await host.runAiTask(t("Claude is proposing the plan…"), async (context) => {
+    await host.runAiTask(t("The AI is proposing the plan…"), async (context) => {
       let slideIds = existing.map((item) => item.slide.id);
       if (existing.length === 0) {
         const outline = await outlineWithClaude(context, buildOutlinePrompt({ sourceText, deckTitle: document.manifest.title, language: language(), slideCount }));
@@ -917,7 +917,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       }
       const toWrite = listCreationSlides(document).filter((item) => slideIds.includes(item.slide.id) && item.content.stage === "outline");
       if (toWrite.length) {
-        context.setLabel(t("Claude is writing the content of {count} slides…", { count: toWrite.length }));
+        context.setLabel(t("The AI is writing the content of {count} slides…", { count: toWrite.length }));
         await contentWithClaude(context, toWrite.map((item) => item.slide.id));
       }
       step = "design";

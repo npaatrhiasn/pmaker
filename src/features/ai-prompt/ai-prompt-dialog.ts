@@ -176,7 +176,7 @@ export function mountAiPromptDialog(
             <button class="ai-prompt-button ai-prompt-button-primary" id="ai-prompt-copy" type="submit" ${i18nText("Copy prompt")}></button>
             <button class="ai-prompt-button ai-prompt-button-primary ai-prompt-generate" id="ai-prompt-generate" type="button" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8-1.8 5.2-1.8-5.2L5 10l5.2-1.8L12 3Z"></path></svg>
-              <span ${i18nText("Generate with Claude")}></span>
+              <span ${i18nText("Generate with the AI")}></span>
             </button>
           </div>
         </footer>
@@ -293,7 +293,7 @@ export function mountAiPromptDialog(
     generateButton.disabled = copyButton.disabled;
   }
 
-  /** Shows "Generate with Claude" first when an AI is connected. */
+  /** Shows "Generate with the AI" first when an AI is connected. */
   function updateDirectGeneration(): void {
     const label = direct?.connectedLabel();
     generateButton.hidden = !label;

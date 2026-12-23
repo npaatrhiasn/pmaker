@@ -1,7 +1,12 @@
-import { applyTranslations, i18nAttr, i18nText, t } from "../../i18n/i18n";
+import { applyTranslations, i18nAttr, i18nText, t, type MessageKey } from "../../i18n/i18n";
+import { COMPATIBLE_PROVIDERS } from "../../adapters/ai/openai-compatible-generator";
 import {
+  AI_PROVIDERS,
   CLAUDE_MODELS,
   SUBSCRIPTION_AVAILABLE,
+  providerLabel,
+  providerModels,
+  type AiProvider,
   type AiConnection,
   type AiConnectionMode,
   type AiConnectionSettings
@@ -15,7 +20,7 @@ export function describeAiConnection(connection: AiConnection): string {
   if (state === "connected") {
     return mode === "subscription"
       ? t("Connected to your Claude subscription through Claude Code{version}.", { version: detail ? ` (${detail})` : "" })
-      : t("Connected to the Claude API with your key.");
+      : t("Connected to {provider} with your key.", { provider: providerLabel(connection.getSettings().provider) });
   }
   switch (detail) {
     case "bridge-missing": return t("The local connection is not running. Start PMaker with npm run dev on this computer.");
@@ -24,7 +29,7 @@ export function describeAiConnection(connection: AiConnection): string {
     case "key-missing": return t("Enter your API key.");
     case "key-invalid": return t("The API key was refused.");
     case "model-missing": return t("This model is not available with this key.");
-    default: return t("Claude could not be reached. Check your connection and try again.");
+    default: return t("The AI could not be reached. Check your connection and try again.");
   }
 }
 
@@ -44,7 +49,7 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
       <header class="dialog-header">
         <div>
           <div class="eyebrow" ${i18nText("AI")}></div>
-          <h2 id="ai-connect-title" ${i18nText("Connect Claude")}></h2>
+          <h2 id="ai-connect-title" ${i18nText("Connect an AI")}></h2>
         </div>
         <button type="button" class="dialog-close" ${i18nAttr("aria-label", "Close")}>×</button>
       </header>
@@ -58,7 +63,7 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
         <label class="html-export-choice ai-connect-choice">
           <input type="radio" name="ai-connect-mode" value="api-key">
           <span><strong ${i18nText("API key")}></strong>
-          <small ${i18nText("Paid per use on platform.claude.com. The key goes only to Anthropic.")}></small></span>
+          <small ${i18nText("Claude, ChatGPT, Gemini, DeepSeek or Grok, with your own key. The key goes only to that service.")}></small></span>
         </label>
         <label class="html-export-choice ai-connect-choice">
           <input type="radio" name="ai-connect-mode" value="off">
@@ -74,8 +79,15 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
       </div>
       <div class="ai-connect-fields" data-for="api-key">
         <label class="new-presentation-field">
-          <span ${i18nText("Anthropic API key")}></span>
-          <input class="dialog-name-input" name="ai-api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+          <span ${i18nText("Service")}></span>
+          <select class="app-settings-select" name="ai-provider">
+            ${AI_PROVIDERS.map((provider) => `<option value="${provider}">${providerLabel(provider)}</option>`).join("")}
+          </select>
+        </label>
+        <label class="new-presentation-field">
+          <span ${i18nText("API key")}></span>
+          <input class="dialog-name-input" name="ai-api-key" type="password" autocomplete="off" spellcheck="false">
+          <small class="ai-connect-key-hint"></small>
         </label>
         <label class="ai-connect-remember">
           <input type="checkbox" name="ai-remember-key">
@@ -88,6 +100,8 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
           <select class="app-settings-select" name="ai-model">
             ${CLAUDE_MODELS.map((model) => `<option value="${model.id}">${model.label}</option>`).join("")}
           </select>
+          <input class="dialog-name-input" name="ai-model-name" type="text" list="ai-model-list" autocomplete="off" spellcheck="false">
+          <datalist id="ai-model-list"></datalist>
         </label>
       </div>
       <p class="ai-connect-status" role="status" aria-live="polite"></p>
@@ -103,13 +117,19 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
   const keyInput = form.elements.namedItem("ai-api-key") as HTMLInputElement;
   const rememberInput = form.elements.namedItem("ai-remember-key") as HTMLInputElement;
   const modelSelect = form.elements.namedItem("ai-model") as HTMLSelectElement;
+  const modelInput = form.elements.namedItem("ai-model-name") as HTMLInputElement;
+  const modelList = dialog.querySelector<HTMLDataListElement>("#ai-model-list")!;
+  const providerSelect = form.elements.namedItem("ai-provider") as HTMLSelectElement;
+  const keyHint = dialog.querySelector<HTMLElement>(".ai-connect-key-hint")!;
   const status = dialog.querySelector<HTMLElement>(".ai-connect-status")!;
   const testButton = dialog.querySelector<HTMLButtonElement>(".ai-connect-test")!;
 
   pathInput.value = settings.claudePath;
-  keyInput.placeholder = connection.hasApiKey() ? t("Key saved for this session · type to replace") : "sk-ant-…";
   rememberInput.checked = settings.rememberKey;
-  modelSelect.value = settings.model;
+  providerSelect.value = settings.provider;
+  const claudeModel = CLAUDE_MODELS.some((model) => model.id === settings.model);
+  modelSelect.value = claudeModel ? settings.model : CLAUDE_MODELS[0]!.id;
+  modelInput.value = claudeModel ? "" : settings.model;
   dialog.querySelectorAll<HTMLInputElement>('input[name="ai-connect-mode"]').forEach((input) => {
     input.checked = input.value === settings.mode;
   });
@@ -117,19 +137,37 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
   const readMode = (): AiConnectionMode =>
     (dialog.querySelector<HTMLInputElement>('input[name="ai-connect-mode"]:checked')?.value as AiConnectionMode | undefined) ?? "off";
 
+  const readProvider = (): AiProvider => providerSelect.value as AiProvider;
+  const usesClaude = (): boolean => readMode() === "subscription" || readProvider() === "anthropic";
+
   const syncFields = (): void => {
     const mode = readMode();
+    const provider = readProvider();
     dialog.querySelectorAll<HTMLElement>(".ai-connect-fields").forEach((element) => {
       const target = element.dataset.for;
       element.hidden = target === "model" ? mode === "off" : target !== mode;
     });
+    modelSelect.hidden = !usesClaude();
+    modelInput.hidden = usesClaude();
+    modelList.innerHTML = providerModels(provider).map((model) => `<option value="${model}"></option>`).join("");
+    if (!usesClaude() && (!modelInput.value || !modelInput.dataset.provider || modelInput.dataset.provider !== provider)) {
+      if (modelInput.dataset.provider && modelInput.dataset.provider !== provider) modelInput.value = "";
+      modelInput.value ||= providerModels(provider)[0]!;
+    }
+    modelInput.dataset.provider = provider;
+    const placeholder = provider === "anthropic" ? "sk-ant-…" : COMPATIBLE_PROVIDERS[provider].keyPlaceholder;
+    keyInput.placeholder = connection.hasApiKey(provider) ? t("Key saved for this session · type to replace") : placeholder;
+    keyHint.textContent = provider === "anthropic"
+      ? t("Key from platform.claude.com, paid per use.")
+      : t(COMPATIBLE_PROVIDERS[provider].keyHint as MessageKey);
   };
 
   const commit = (): void => {
     const next: AiConnectionSettings = {
       ...settings,
       mode: readMode(),
-      model: modelSelect.value,
+      provider: readProvider(),
+      model: usesClaude() ? modelSelect.value : (modelInput.value.trim() || providerModels(readProvider())[0]!),
       claudePath: pathInput.value.trim(),
       rememberKey: rememberInput.checked
     };
@@ -145,6 +183,11 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
     syncFields();
     status.textContent = "";
   }));
+  providerSelect.addEventListener("change", () => {
+    keyInput.value = "";
+    syncFields();
+    status.textContent = "";
+  });
   testButton.addEventListener("click", () => {
     commit();
     void connection.check();

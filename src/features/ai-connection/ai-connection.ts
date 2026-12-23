@@ -4,6 +4,7 @@ import {
   type ClaudeEffort
 } from "../../adapters/ai/claude-api-generator";
 import { ClaudeCodeLocalGenerator } from "../../adapters/ai/claude-code-local-generator";
+import { COMPATIBLE_PROVIDERS, OpenAiCompatibleGenerator, type CompatibleProvider } from "../../adapters/ai/openai-compatible-generator";
 import type { AiGenerator } from "../../core/ports/ai-generator";
 
 /** The Claude subscription goes through a bridge that only `npm run dev` starts: a published PMaker does not offer it. */
@@ -12,8 +13,27 @@ export const SUBSCRIPTION_AVAILABLE: boolean = import.meta.env.DEV;
 export type AiConnectionMode = "off" | "subscription" | "api-key";
 export type AiConnectionState = "off" | "checking" | "connected" | "error";
 
+/** Who answers with an API key: Claude, or an OpenAI-compatible service. */
+export type AiProvider = "anthropic" | CompatibleProvider;
+export const AI_PROVIDERS: ReadonlyArray<AiProvider> = ["anthropic", "openai", "gemini", "deepseek", "xai"];
+
+export function providerLabel(provider: AiProvider): string {
+  return provider === "anthropic" ? "Claude (Anthropic)" : COMPATIBLE_PROVIDERS[provider].label;
+}
+
+/** Short name for the header pill. */
+export function providerShortName(provider: AiProvider): string {
+  return { anthropic: "Claude", openai: "ChatGPT", gemini: "Gemini", deepseek: "DeepSeek", xai: "Grok" }[provider];
+}
+
+export function providerModels(provider: AiProvider): string[] {
+  return provider === "anthropic" ? CLAUDE_MODELS.map((model) => model.id) : COMPATIBLE_PROVIDERS[provider].models;
+}
+
 export interface AiConnectionSettings {
   mode: AiConnectionMode;
+  /** Service used with an API key. */
+  provider: AiProvider;
   model: string;
   effort: ClaudeEffort;
   claudePath: string;
@@ -21,7 +41,7 @@ export interface AiConnectionSettings {
 }
 
 const SETTINGS_KEY = "pmaker-ai-settings";
-const API_KEY_KEY = "pmaker-ai-key-anthropic";
+const apiKeyStorage = (provider: AiProvider): string => `pmaker-ai-key-${provider}`;
 
 export const CLAUDE_MODELS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
@@ -31,6 +51,7 @@ export const CLAUDE_MODELS: ReadonlyArray<{ id: string; label: string }> = [
 
 const DEFAULT_SETTINGS: AiConnectionSettings = {
   mode: "off",
+  provider: "anthropic",
   model: DEFAULT_CLAUDE_MODEL,
   effort: "medium",
   claudePath: "",
@@ -43,7 +64,7 @@ const DEFAULT_SETTINGS: AiConnectionSettings = {
  */
 export class AiConnection {
   private settings: AiConnectionSettings;
-  private apiKey = "";
+  private readonly apiKeys = new Map<AiProvider, string>();
   private state: AiConnectionState = "off";
   private detail = "";
   private readonly listeners = new Set<() => void>();
@@ -51,10 +72,13 @@ export class AiConnection {
   constructor() {
     this.settings = readSettings();
     if (this.settings.rememberKey) {
-      try {
-        this.apiKey = localStorage.getItem(API_KEY_KEY) ?? "";
-      } catch {
-        this.apiKey = "";
+      for (const provider of AI_PROVIDERS) {
+        try {
+          const key = localStorage.getItem(apiKeyStorage(provider));
+          if (key) this.apiKeys.set(provider, key);
+        } catch {
+          // No stored key.
+        }
       }
     }
   }
@@ -63,8 +87,12 @@ export class AiConnection {
     return { ...this.settings };
   }
 
-  hasApiKey(): boolean {
-    return this.apiKey.length > 0;
+  hasApiKey(provider: AiProvider = this.settings.provider): boolean {
+    return (this.apiKeys.get(provider) ?? "").length > 0;
+  }
+
+  private get apiKey(): string {
+    return this.apiKeys.get(this.settings.provider) ?? "";
   }
 
   getState(): { state: AiConnectionState; detail: string; mode: AiConnectionMode } {
@@ -83,11 +111,14 @@ export class AiConnection {
   /** Saves new settings; `apiKey` undefined keeps the current key. */
   update(settings: AiConnectionSettings, apiKey?: string): void {
     this.settings = { ...settings };
-    if (apiKey !== undefined) this.apiKey = apiKey.trim();
+    if (apiKey !== undefined) this.apiKeys.set(this.settings.provider, apiKey.trim());
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
-      if (this.settings.rememberKey && this.apiKey) localStorage.setItem(API_KEY_KEY, this.apiKey);
-      else localStorage.removeItem(API_KEY_KEY);
+      for (const provider of AI_PROVIDERS) {
+        const key = this.apiKeys.get(provider);
+        if (this.settings.rememberKey && key) localStorage.setItem(apiKeyStorage(provider), key);
+        else localStorage.removeItem(apiKeyStorage(provider));
+      }
     } catch {
       // Preferences stay for this tab only.
     }
@@ -116,12 +147,13 @@ export class AiConnection {
       this.setState("error", "key-missing");
       return this.state;
     }
+    const provider = this.settings.provider;
     try {
-      await new ClaudeApiGenerator({ apiKey: this.apiKey, model: this.settings.model, effort: this.settings.effort }).check();
-      if (this.settings.mode === mode) this.setState("connected", "");
+      await this.apiGenerator()!.check();
+      if (this.settings.mode === mode && this.settings.provider === provider) this.setState("connected", "");
     } catch (error) {
       const status = (error as { status?: number }).status;
-      this.setState("error", status === 401 ? "key-invalid" : status === 404 ? "model-missing" : "network");
+      this.setState("error", status === 401 || status === 403 || status === 400 ? "key-invalid" : status === 404 ? "model-missing" : "network");
     }
     return this.state;
   }
@@ -136,10 +168,15 @@ export class AiConnection {
         claudePath: this.settings.claudePath
       });
     }
-    if (this.settings.mode === "api-key" && this.apiKey) {
-      return new ClaudeApiGenerator({ apiKey: this.apiKey, model: this.settings.model, effort: this.settings.effort });
-    }
+    if (this.settings.mode === "api-key" && this.apiKey) return this.apiGenerator();
     return undefined;
+  }
+
+  private apiGenerator(): ClaudeApiGenerator | OpenAiCompatibleGenerator | undefined {
+    if (!this.apiKey) return undefined;
+    const { provider, model, effort } = this.settings;
+    if (provider === "anthropic") return new ClaudeApiGenerator({ apiKey: this.apiKey, model, effort });
+    return new OpenAiCompatibleGenerator({ provider, apiKey: this.apiKey, model, viaDevProxy: import.meta.env.DEV });
   }
 
   private setState(state: AiConnectionState, detail: string): void {
@@ -153,9 +190,16 @@ function readSettings(): AiConnectionSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null") as Partial<AiConnectionSettings> | null;
     if (!raw || typeof raw !== "object") return { ...DEFAULT_SETTINGS };
+    const provider = AI_PROVIDERS.includes(raw.provider as AiProvider) ? raw.provider as AiProvider : "anthropic";
+    const mode = (raw.mode === "subscription" && SUBSCRIPTION_AVAILABLE) || raw.mode === "api-key" ? raw.mode : "off";
+    const claude = mode === "subscription" || provider === "anthropic";
+    const model = typeof raw.model === "string" ? raw.model.trim() : "";
     return {
-      mode: (raw.mode === "subscription" && SUBSCRIPTION_AVAILABLE) || raw.mode === "api-key" ? raw.mode : "off",
-      model: CLAUDE_MODELS.some((model) => model.id === raw.model) ? raw.model! : DEFAULT_CLAUDE_MODEL,
+      mode,
+      provider,
+      model: claude
+        ? (CLAUDE_MODELS.some((entry) => entry.id === model) ? model : DEFAULT_CLAUDE_MODEL)
+        : (/^[\w.:/-]{1,80}$/.test(model) ? model : providerModels(provider)[0]!),
       effort: ["low", "medium", "high", "xhigh", "max"].includes(raw.effort ?? "") ? raw.effort! : "medium",
       claudePath: typeof raw.claudePath === "string" ? raw.claudePath : "",
       rememberKey: raw.rememberKey === true
