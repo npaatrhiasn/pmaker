@@ -54,6 +54,10 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
         <button type="button" class="dialog-close" ${i18nAttr("aria-label", "Close")}>×</button>
       </header>
       <p class="dialog-description" ${i18nText("Generate and modify slides in one click, without copying and pasting. Copy and paste stays available.")}></p>
+      <button type="button" class="ai-connect-free">
+        <strong ${i18nText("No AI subscription? Use Gemini for free")}></strong>
+        <small ${i18nText("A free Google key, created in a minute. Step-by-step guide below.")}></small>
+      </button>
       <div class="ai-connect-modes" role="radiogroup">
         ${SUBSCRIPTION_AVAILABLE ? `<label class="html-export-choice ai-connect-choice">
           <input type="radio" name="ai-connect-mode" value="subscription">
@@ -89,6 +93,21 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
           <input class="dialog-name-input" name="ai-api-key" type="password" autocomplete="off" spellcheck="false">
           <small class="ai-connect-key-hint"></small>
         </label>
+        <details class="ai-connect-guide" data-provider="gemini">
+          <summary ${i18nText("How to get a free Gemini key (1 minute)")}></summary>
+          <ol>
+            <li><span ${i18nText("Open Google AI Studio and sign in with your Google account (you must be 18 or older).")}></span>
+              <a class="button button-secondary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" ${i18nText("Open Google AI Studio")}></a></li>
+            <li ${i18nText("Accept Google's terms. A first key is created for you; otherwise click “Create API key”.")}></li>
+            <li ${i18nText("Copy the key (it starts with AIza), paste it in the field above, then click “Test connection”.")}></li>
+          </ol>
+          <ul class="ai-connect-facts">
+            <li ${i18nText("Free: no card needed. Google sets a number of requests per minute and per day for each model; you see your limits in AI Studio. When a limit is reached, wait a little or until the next day.")}></li>
+            <li ${i18nText("Your data: on the free tier, Google may use what you send (your slides' text) and the answers to improve its products, and people may read them. Do not send confidential information. In the EU, the UK and Switzerland, Google applies its paid terms, without this use.")}></li>
+            <li><span ${i18nText("Countries: Gemini is not available everywhere (for example not in mainland China, Hong Kong or Russia).")}></span><a href="https://ai.google.dev/gemini-api/docs/available-regions" target="_blank" rel="noopener noreferrer" ${i18nText("See the list")}></a></li>
+            <li ${i18nText("Your key stays in this browser and goes only to Google. Tick “Remember the key” to avoid pasting it again.")}></li>
+          </ul>
+        </details>
         <label class="ai-connect-remember">
           <input type="checkbox" name="ai-remember-key">
           <span ${i18nText("Remember the key on this computer")}></span>
@@ -157,6 +176,9 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
     modelInput.dataset.provider = provider;
     const placeholder = provider === "anthropic" ? "sk-ant-…" : COMPATIBLE_PROVIDERS[provider].keyPlaceholder;
     keyInput.placeholder = connection.hasApiKey(provider) ? t("Key saved for this session · type to replace") : placeholder;
+    dialog.querySelectorAll<HTMLDetailsElement>(".ai-connect-guide").forEach((guide) => {
+      guide.hidden = guide.dataset.provider !== provider;
+    });
     keyHint.textContent = provider === "anthropic"
       ? t("Key from platform.claude.com, paid per use.")
       : t(COMPATIBLE_PROVIDERS[provider].keyHint as MessageKey);
@@ -183,6 +205,19 @@ export function openAiConnectDialog(host: HTMLElement, connection: AiConnection,
     syncFields();
     status.textContent = "";
   }));
+  dialog.querySelector<HTMLButtonElement>(".ai-connect-free")!.addEventListener("click", () => {
+    dialog.querySelector<HTMLInputElement>('input[name="ai-connect-mode"][value="api-key"]')!.checked = true;
+    if (providerSelect.value !== "gemini") {
+      providerSelect.value = "gemini";
+      keyInput.value = "";
+    }
+    syncFields();
+    const guide = dialog.querySelector<HTMLDetailsElement>('.ai-connect-guide[data-provider="gemini"]')!;
+    guide.open = !connection.hasApiKey("gemini");
+    status.textContent = "";
+    keyInput.focus();
+    guide.scrollIntoView({ block: "nearest" });
+  });
   providerSelect.addEventListener("change", () => {
     keyInput.value = "";
     syncFields();

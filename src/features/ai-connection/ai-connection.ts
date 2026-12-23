@@ -15,7 +15,7 @@ export type AiConnectionState = "off" | "checking" | "connected" | "error";
 
 /** Who answers with an API key: Claude, or an OpenAI-compatible service. */
 export type AiProvider = "anthropic" | CompatibleProvider;
-export const AI_PROVIDERS: ReadonlyArray<AiProvider> = ["anthropic", "openai", "gemini", "deepseek", "xai"];
+export const AI_PROVIDERS: ReadonlyArray<AiProvider> = ["gemini", "anthropic", "openai", "deepseek", "xai"];
 
 export function providerLabel(provider: AiProvider): string {
   return provider === "anthropic" ? "Claude (Anthropic)" : COMPATIBLE_PROVIDERS[provider].label;
