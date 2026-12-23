@@ -1,0 +1,13 @@
+// Publication of PMaker on Cloudflare Workers (Workers Builds: build command
+// "npm run build", deploy command "npx wrangler deploy").
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pmaker",
+  "compatibility_date": "2026-12-22",
+  "main": "./worker/index.ts",
+  "assets": {
+    "directory": "./dist/",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/ai/*"]
+  }
+}

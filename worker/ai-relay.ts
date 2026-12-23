@@ -1,6 +1,6 @@
 /**
- * Cloudflare Pages Function: relays AI calls made with the person's own key
- * (ChatGPT, DeepSeek, Gemini, Grok) when PMaker is published on Cloudflare Pages.
+ * Relays AI calls made with the person's own key (ChatGPT, DeepSeek, Gemini,
+ * Grok) when PMaker is published on Cloudflare (see worker/index.ts).
  * Some providers refuse direct browser calls; the page calls its own origin and
  * this function forwards the request to the provider. Nothing is stored or
  * logged: the key only passes through, towards the chosen provider.
@@ -17,8 +17,8 @@ const PROVIDERS: Record<string, string> = {
 
 const ALLOWED_PATHS = /^\/(?:models|chat\/completions)$/;
 
-export const onRequest = async ({ request, params }: { request: Request; params: { path?: string[] } }): Promise<Response> => {
-  const [provider = "", ...rest] = params.path ?? [];
+export async function relayAi(request: Request, segments: string[]): Promise<Response> {
+  const [provider = "", ...rest] = segments;
   if (provider === "health") return Response.json({ ok: true });
   const base = PROVIDERS[provider];
   const path = "/" + rest.join("/");
@@ -41,4 +41,4 @@ export const onRequest = async ({ request, params }: { request: Request; params:
     if (value) out.set(name, value);
   }
   return new Response(upstream.body, { status: upstream.status, headers: out });
-};
+}

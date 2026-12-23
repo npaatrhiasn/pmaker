@@ -58,7 +58,7 @@ export class ProviderHttpError extends Error {
 /**
  * Calls an OpenAI-compatible chat API from the browser with the person's key.
  * When a relay is available (the Vite server under `npm run dev`, or the
- * Cloudflare Pages Function in functions/api/ai), the call goes to the page's
+ * Cloudflare Worker in worker/), the call goes to the page's
  * own origin, which forwards it: some providers refuse direct browser calls.
  * The key is sent only to the provider; it is never written in a .pmaker file.
  */
