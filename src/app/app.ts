@@ -2917,7 +2917,8 @@ export function mountApp(root: HTMLElement): void {
           editor.value = updated;
           // The preview already shows the new position: no reload.
           // A deletion shifts the element numbers used by text editing: reload.
-          updateSource(request["remove"] === true);
+          // The parts of one move (a bubble and its number) are one step of Ctrl+Z.
+          updateSource(request["remove"] === true, typeof request["group"] === "string" ? request["group"] : undefined);
           if (request["remove"] === true) showMessage(t("Element deleted. Ctrl+Z to go back."), "success");
         }
         return;

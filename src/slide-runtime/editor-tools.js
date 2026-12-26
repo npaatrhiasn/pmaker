@@ -98,6 +98,51 @@
   function blockOf(element) { return element.closest('[data-pm-block]'); }
   function isInner(element) { return scopes.length > 0 && element !== scopes[0] && scopes[0].contains(element); }
   function isSvgPart(element) { return element.namespaceURI === 'http://www.w3.org/2000/svg' && element.localName !== 'svg'; }
+  var BUBBLE_SHAPES = /^(circle|ellipse|rect|polygon|path)$/;
+  /** Labels written over a shape of a drawing (a number in a bubble): they are siblings in the code, but go with the shape. */
+  function riders(element) {
+    if (!element || !isSvgPart(element) || !BUBBLE_SHAPES.test(element.localName) || !element.parentNode) return [];
+    var box = element.getBoundingClientRect();
+    if (!box.width || !box.height) return [];
+    // An open line (a route, an arrow) holds nothing, even if a label falls in its box.
+    if (/^(path|polygon)$/.test(element.localName) && getComputedStyle(element).fill === 'none') return [];
+    return Array.prototype.filter.call(element.parentNode.children, function (other) {
+      if (other === element || other.localName !== 'text') return false;
+      var r = other.getBoundingClientRect();
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      return r.width && r.width <= box.width * 1.1 && r.height <= box.height * 1.1 &&
+        cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
+    });
+  }
+  /** The shape a label sits on, if any: a press on the number takes its bubble first. */
+  function bubbleOf(element) {
+    if (!element || element.localName !== 'text' || !isSvgPart(element) || !element.parentNode) return null;
+    var siblings = Array.prototype.slice.call(element.parentNode.children).reverse();
+    for (var i = 0; i < siblings.length; i += 1) {
+      if (siblings[i] !== element && BUBBLE_SHAPES.test(siblings[i].localName) && riders(siblings[i]).indexOf(element) >= 0) return siblings[i];
+    }
+    return null;
+  }
+  /** Moves an element (and the labels over it) to a translate, in its own units. */
+  function setTranslate(element, x, y) {
+    var labels = riders(element);
+    var before = parseTranslate(element);
+    element.style.translate = Math.round(x) + 'px ' + Math.round(y) + 'px';
+    var after = parseTranslate(element);
+    labels.forEach(function (rider) {
+      var t = parseTranslate(rider);
+      rider.style.translate = Math.round(t.x + after.x - before.x) + 'px ' + Math.round(t.y + after.y - before.y) + 'px';
+    });
+  }
+  function commitMove(element, extra) {
+    var labels = riders(element);
+    var group = labels.length ? 'move-' + Date.now() + '-' + Math.random() : undefined;
+    var first = {};
+    for (var key in extra || {}) first[key] = extra[key];
+    first.group = group;
+    commit(element, first);
+    labels.forEach(function (rider) { commit(rider, { group: group }); });
+  }
   /** Screen pixels per user unit for a part of a drawing (a CSS translate on it is in user units). */
   function unitScale(element) {
     if (!isSvgPart(element) || !element.parentNode || !element.parentNode.getScreenCTM) return 1;
@@ -155,7 +200,7 @@
       var layer = style.display === 'contents' || !rect.width || !rect.height ||
         (rect.width >= outer.width * .85 && rect.height >= outer.height * .85) || container.children.length === 1;
       // A drawing that fills its block is looked through: its groups and shapes are the parts.
-      if (part === hit || (part.localName === 'svg' && !layer) || paints(part) || !layer) return part;
+      if (part === hit || (part.localName === 'svg' && !layer) || paints(part) || !layer) return bubbleOf(part) || part;
       container = part;
     }
     return null;
@@ -196,6 +241,14 @@
   /** Opens the selected element: selects its part under the pointer. */
   function drill(x, y) {
     var hit = visibleAt(x, y);
+    var label = hit && hit.closest ? hit.closest('text') : null;
+    if (label && selected && riders(selected).indexOf(label) >= 0) {
+      scopes = scopes.concat([selected]);
+      selected = label;
+      drilledAt = performance.now();
+      showSelection();
+      return true;
+    }
     if (!hit || !selected || !selected.contains(hit)) return false;
     var part = partOf(selected, hit);
     if (!part) return false;
@@ -633,6 +686,7 @@
     if (extra && extra.reset) message.reset = true;
     if (extra && extra.remove) message.remove = true;
     if (extra && extra.styles && extra.styles.length) message.styles = extra.styles;
+    if (extra && extra.group) message.group = extra.group;
     post(message);
   }
 
@@ -703,9 +757,9 @@
     if (kind === 'middle') dy = (box.top + box.bottom) / 2 - (rect.top + rect.bottom) / 2;
     var hiddenBefore = hiddenPoints(selected);
     var unit = unitScale(selected);
-    selected.style.translate = Math.round(translate.x + dx / unit) + 'px ' + Math.round(translate.y + dy / unit) + 'px';
+    setTranslate(selected, translate.x + dx / unit, translate.y + dy / unit);
     keepVisible(selected, hiddenBefore);
-    commit(selected, { styles: adjustedStyles() });
+    commitMove(selected, { styles: adjustedStyles() });
     adjusted = [];
     showSelection();
   }
@@ -841,7 +895,7 @@
         if (snapY) { dy += snapY.delta; showGuide(guideY, snapY.line, false); }
       }
       var unit = unitScale(drag.block);
-      drag.block.style.translate = Math.round(drag.translate.x + dx / unit) + 'px ' + Math.round(drag.translate.y + dy / unit) + 'px';
+      setTranslate(drag.block, drag.translate.x + dx / unit, drag.translate.y + dy / unit);
     }
     restoreAdjusted();
     if (drag.resizing) freeSize(drag.block);
@@ -862,7 +916,7 @@
     guideX.style.display = guideY.style.display = 'none';
     if (finished.moved) {
       showSelection();
-      commit(finished.block, { styles: adjustedStyles() });
+      commitMove(finished.block, { styles: adjustedStyles() });
       adjusted = [];
     }
     else if (!finished.resizing && !finished.gripped) {
@@ -912,13 +966,13 @@
     var translate = parseTranslate(selected);
     if (selected.__pmHidden === undefined) selected.__pmHidden = hiddenPoints(selected);
     var unit = unitScale(selected);
-    selected.style.translate = Math.round(translate.x + delta[0] / unit) + 'px ' + Math.round(translate.y + delta[1] / unit) + 'px';
+    setTranslate(selected, translate.x + delta[0] / unit, translate.y + delta[1] / unit);
     showSelection();
     window.clearTimeout(selected.__pmNudge);
     var element = selected;
     selected.__pmNudge = window.setTimeout(function () {
       keepVisible(element, element.__pmHidden);
-      commit(element, { styles: adjustedStyles() });
+      commitMove(element, { styles: adjustedStyles() });
       adjusted = [];
       element.__pmHidden = undefined;
     }, 350);
