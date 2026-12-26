@@ -1,6 +1,16 @@
 import { RULE_FONTS, sanitizeRules, type DeckRules } from "../../core/model/deck-theme";
 import { i18nAttr, i18nText, t } from "../../i18n/i18n";
 
+/** Ready-made rules for the AI: one click adds (or removes) the line in "Other rules". */
+const RULE_SUGGESTIONS = [
+  "One idea per slide.",
+  "At most 4 short points per slide.",
+  "Prefer a diagram or a drawing to a list.",
+  "Short sentences, no jargon.",
+  "For a beginner audience: explain every technical term.",
+  "Always cite the source of figures."
+] as const;
+
 /**
  * Form of the presentation rules (title / subtitle / text sizes, fonts and
  * free rules). Used in the Style window and in the 3-step creation window.
@@ -16,6 +26,10 @@ export function rulesFormHtml(): string {
       <label class="rules-field"><span ${i18nText("Title font")}></span><select data-rule="headingFont">${fontOptions("Auto")}</select></label>
       <label class="rules-field"><span ${i18nText("Text font")}></span><select data-rule="bodyFont">${fontOptions("Auto")}</select></label>
       <label class="rules-field rules-notes"><span ${i18nText("Other rules for the AI (one per line)")}></span><textarea rows="2" data-rule="notes" ${i18nAttr("placeholder", "e.g. One idea per slide. Never more than 4 bullet points. Always cite the source of figures.")}></textarea></label>
+      <div class="rules-suggestions" role="group" ${i18nAttr("aria-label", "Suggested rules")}>
+        <span ${i18nText("Suggestions:")}></span>
+        ${RULE_SUGGESTIONS.map((rule) => `<button type="button" class="rules-suggestion" data-suggestion="${escapeAttribute(rule)}" aria-pressed="false"><span ${i18nText(rule)}></span></button>`).join("")}
+      </div>
     </div>`;
 }
 
@@ -33,6 +47,23 @@ export function bindRulesForm(container: HTMLElement, rules: DeckRules | undefin
     field.addEventListener("input", () => onChange(readRules(container)));
     field.addEventListener("change", () => onChange(readRules(container)));
   }
+  const notes = container.querySelector<HTMLTextAreaElement>('[data-rule="notes"]');
+  const chips = Array.from(container.querySelectorAll<HTMLButtonElement>(".rules-suggestion"));
+  if (!notes) return;
+  const lines = (): string[] => notes.value.split("\n").map((line) => line.trim()).filter(Boolean);
+  // A suggestion is inserted in the interface language; the AI reads any language.
+  const textOf = (chip: HTMLButtonElement): string => t(chip.dataset.suggestion as (typeof RULE_SUGGESTIONS)[number]);
+  const refresh = (): void => chips.forEach((chip) => chip.setAttribute("aria-pressed", String(lines().includes(textOf(chip)))));
+  for (const chip of chips) {
+    chip.addEventListener("click", () => {
+      const rule = textOf(chip);
+      const current = lines();
+      notes.value = (current.includes(rule) ? current.filter((line) => line !== rule) : [...current, rule]).join("\n");
+      notes.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  notes.addEventListener("input", refresh);
+  refresh();
 }
 
 export function readRules(container: HTMLElement): DeckRules | undefined {

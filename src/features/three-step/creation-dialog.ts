@@ -28,6 +28,7 @@ import {
   createSlidesFromOutline,
   listCreationSlides,
   readSlideHtml,
+  trackUntrackedSlides,
   setSlideContent,
   type CreationSlide
 } from "./creation-workflow";
@@ -128,6 +129,8 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     optionButtons.forEach((button) => {
       const kind = button.dataset.panel;
       button.setAttribute("aria-expanded", String(openPanel === kind));
+      // The graphic style is a design choice: offered at the design step only.
+      button.hidden = kind === "style" && step !== "design";
       button.innerHTML = kind === "style"
         ? `<span>${esc(t("Graphic style"))}</span><strong>${esc(graphicStyleName(theme))}</strong><span class="creation-swatches" aria-hidden="true">${paletteSwatches(theme.palette)}</span>`
         : kind === "rules"
@@ -187,6 +190,31 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
   let structurePart: "source" | "plan" = "source";
   let animation: AnimationChoice = loadAnimationChoice();
   const checks = new Map<string, SlideIssue[]>();
+  /** Documents whose design step already offered the style. */
+  const styleOffered = new WeakSet<object>();
+  /** The code each slide had when it was checked: changed elsewhere (code editor, Arrange), it is checked again. */
+  const checkedHtml = new Map<string, string>();
+  const rechecking = new Set<string>();
+  function rememberCheck(slideId: string, issues: SlideIssue[]): void {
+    checks.set(slideId, issues);
+    checkedHtml.set(slideId, readSlideHtml(host.document()!, slideId) ?? "");
+  }
+  function recheckChangedSlides(): void {
+    const document = host.document();
+    if (!document) return;
+    for (const slideId of checks.keys()) {
+      const html = readSlideHtml(document, slideId);
+      if (html === undefined) { checks.delete(slideId); continue; }
+      if (html === checkedHtml.get(slideId) || rechecking.has(slideId)) continue;
+      rechecking.add(slideId);
+      void checkSlide(slideId, html).then((issues) => {
+        if (host.document() !== document || readSlideHtml(document, slideId) !== html) return;
+        checks.set(slideId, issues);
+        checkedHtml.set(slideId, html);
+        if (dialog.open && step === "design") render();
+      }).catch(() => undefined).finally(() => rechecking.delete(slideId));
+    }
+  }
   /** The unfolded slide rows, with what was typed in them. */
   const panels = new Map<string, RowPanel>();
 
@@ -225,6 +253,17 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
     if (!document) {
       dialog.close();
       return;
+    }
+    // Slides added by hand since the last visit join the lists ("to fill", or designed).
+    if (trackUntrackedSlides(document, language()).length) host.changed({ structure: true });
+    if (step !== "design" && openPanel === "style") {
+      openPanel = undefined;
+      renderPanel();
+    } else if (step === "design" && !styleOffered.has(document) && listCreationSlides(document).every((item) => item.content.stage !== "design")) {
+      // First visit of the design step: the style is chosen now, before any slide is designed.
+      styleOffered.add(document);
+      openPanel = "style";
+      renderPanel();
     }
     const connected = Boolean(host.connectedLabel());
     const busy = host.aiBusy();
@@ -342,7 +381,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       <div class="creation-row">
         ${created ? "" : `<button type="button" class="button button-secondary creation-to-source">← ${esc(t("Source text"))}</button>`}
         <label class="creation-check" ${pristine ? "hidden" : ""}>
-          <input type="checkbox" class="creation-replace">
+          <input type="checkbox" class="creation-replace" checked>
           <span>${esc(t("Replace the existing slides (a backup copy is kept in the .pmaker)"))}</span>
         </label>
         <span class="creation-spacer"></span>
@@ -494,6 +533,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       body.innerHTML = `<p class="creation-empty">${esc(t("Create the slides from a plan first (step 1)."))}</p>`;
       return;
     }
+    recheckChangedSlides();
     const pending = slides.filter((item) => item.content.stage !== "design" || item.outdated);
     body.innerHTML = `
       <details class="creation-help"><summary>${esc(t("How it works"))}</summary><p>${esc(t("The AI turns each slide's content into a finished slide in the deck style, away from the overlay areas. Each slide is checked (text out of the slide, cut off or over an overlay) and repaired once. Once designed, the HTML is the reference: later content changes are applied as targeted edits."))}</p></details>
@@ -772,7 +812,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       applySlideDesign(document, slideId, html);
       host.changed({ structure: true, slideIds: [slideId] });
       const issues = await checkSlide(slideId, html);
-      checks.set(slideId, issues);
+      rememberCheck(slideId, issues);
       panels.delete(slideId);
       setStatus(issues.length ? t("Slide applied, with {count} problems to correct.", { count: issues.length }) : t("Slide applied and checked: no problem found."), issues.length ? "error" : "success");
       render();
@@ -883,7 +923,7 @@ export function mountCreationDialog(appHost: HTMLElement, host: CreationHost): C
       }
       if (host.document() !== startDocument) return;
       applySlideDesign(startDocument, job.slideId, html);
-      checks.set(job.slideId, issues);
+      rememberCheck(job.slideId, issues);
       if (issues.length) withIssues += 1;
       host.changed({ structure: true, slideIds: [job.slideId] });
       if (dialog.open) render();

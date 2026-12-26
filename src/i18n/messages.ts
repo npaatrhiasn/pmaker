@@ -756,7 +756,17 @@ export const messages = {
   "Your data: on the free tier, Google may use what you send (your slides' text) and the answers to improve its products, and people may read them. Do not send confidential information. In the EU, the UK and Switzerland, Google applies its paid terms, without this use.": { fr: "Vos données : avec l'offre gratuite, Google peut utiliser ce que vous envoyez (le texte de vos diapos) et les réponses pour améliorer ses produits, et des personnes peuvent les lire. N'envoyez pas d'informations confidentielles. Dans l'UE, au Royaume-Uni et en Suisse, Google applique ses conditions payantes, sans cet usage.", it: "I tuoi dati: con il livello gratuito, Google può usare ciò che invii (il testo delle slide) e le risposte per migliorare i suoi prodotti, e delle persone possono leggerli. Non inviare informazioni riservate. Nell'UE, nel Regno Unito e in Svizzera, Google applica i termini a pagamento, senza questo uso." },
   "Countries: Gemini is not available everywhere (for example not in mainland China, Hong Kong or Russia).": { fr: "Pays : Gemini n'est pas disponible partout (par exemple pas en Chine continentale, à Hong Kong ni en Russie).", it: "Paesi: Gemini non è disponibile ovunque (ad esempio non nella Cina continentale, a Hong Kong o in Russia)." },
   "See the list": { fr: "Voir la liste", it: "Vedi l'elenco" },
-  "Your key stays in this browser and goes only to Google. Tick “Remember the key” to avoid pasting it again.": { fr: "Votre clé reste dans ce navigateur et ne part que vers Google. Cochez « Mémoriser la clé » pour ne pas avoir à la recoller.", it: "La chiave resta in questo browser e va solo a Google. Spunta «Ricorda la chiave» per non doverla incollare di nuovo." }
+  "Your key stays in this browser and goes only to Google. Tick “Remember the key” to avoid pasting it again.": { fr: "Votre clé reste dans ce navigateur et ne part que vers Google. Cochez « Mémoriser la clé » pour ne pas avoir à la recoller.", it: "La chiave resta in questo browser e va solo a Google. Spunta «Ricorda la chiave» per non doverla incollare di nuovo." },
+  "Everything is already set to good values: change what you like, or create right away. You choose the graphic style at the design step.": { fr: "Tout est déjà réglé sur de bonnes valeurs : changez ce que vous voulez, ou créez tout de suite. Le style graphique se choisit à l'étape Design.", it: "È già tutto impostato su buoni valori: cambiate ciò che volete, o create subito. Lo stile grafico si sceglie nella fase Design." },
+  "Language of the slides": { fr: "Langue des slides", it: "Lingua delle slide" },
+  "Suggested rules": { fr: "Règles suggérées", it: "Regole suggerite" },
+  "Suggestions:": { fr: "Suggestions :", it: "Suggerimenti:" },
+  "One idea per slide.": { fr: "Une idée par slide.", it: "Un'idea per slide." },
+  "At most 4 short points per slide.": { fr: "Au plus 4 points courts par slide.", it: "Al massimo 4 punti brevi per slide." },
+  "Prefer a diagram or a drawing to a list.": { fr: "Préférer un schéma ou un dessin à une liste.", it: "Preferire uno schema o un disegno a un elenco." },
+  "Short sentences, no jargon.": { fr: "Phrases courtes, sans jargon.", it: "Frasi brevi, senza gergo." },
+  "For a beginner audience: explain every technical term.": { fr: "Public débutant : expliquer chaque terme technique.", it: "Pubblico principiante: spiegare ogni termine tecnico." },
+  "Always cite the source of figures.": { fr: "Toujours citer la source des chiffres.", it: "Citare sempre la fonte dei dati." }
 } as const satisfies Record<string, { fr: string; it: string }>;
 
 export type MessageKey = keyof typeof messages;

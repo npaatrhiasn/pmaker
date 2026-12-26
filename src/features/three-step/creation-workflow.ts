@@ -9,8 +9,8 @@ import {
 } from "../../core/model/deck-content";
 import type { SlideReference } from "../../core/model/deck-manifest";
 import type { PmakerDocument } from "../../core/model/pmaker-document";
-import { createChapter, createSlide, deleteChapter } from "../../core/use-cases/deck-structure";
-import { renderDraftSlideHtml } from "./draft-slide";
+import { createChapter, createSlide, deleteChapter, isBlankSlideHtml } from "../../core/use-cases/deck-structure";
+import { isDraftSlideHtml, renderDraftSlideHtml } from "./draft-slide";
 import type { OutlineChapter } from "./outline";
 
 /** Document operations of the 3-step creation. Each one leaves content.json in sync. */
@@ -37,6 +37,41 @@ export function listCreationSlides(document: PmakerDocument, content = readDeckC
       }];
     })
   );
+}
+
+/**
+ * Brings slides added outside the 3 steps (new, duplicated, pasted) into a deck
+ * made with them, so they show in the content and design lists. A new empty
+ * slide is "to fill" (a draft); a duplicate keeps the content of its original;
+ * any other slide counts as designed, its HTML untouched. Returns the slides added.
+ */
+export function trackUntrackedSlides(
+  document: PmakerDocument,
+  language: string | undefined,
+  copies: Record<string, string> = {}
+): string[] {
+  const content = readDeckContent(document);
+  if (Object.keys(content.slides).length === 0) return [];
+  const added: string[] = [];
+  for (const slide of document.manifest.chapters.flatMap((chapter) => chapter.slides)) {
+    if (content.slides[slide.id]) continue;
+    const original = copies[slide.id] ? content.slides[copies[slide.id]] : undefined;
+    const html = readSlideHtml(document, slide.id) ?? "";
+    let entry: SlideContent;
+    if (original) {
+      entry = structuredClone(original);
+    } else if (!html || isBlankSlideHtml(html) || isDraftSlideHtml(html)) {
+      entry = { title: slide.title ?? "", points: [], data: [], notes: "", brief: "", stage: "outline" };
+      writeSlideHtml(document, slide, renderDraftSlideHtml(entry, language, document.manifest.slideSize));
+    } else {
+      entry = { title: slide.title ?? "", points: [], data: [], notes: "", brief: "", stage: "design" };
+      entry.designedFrom = contentFields(entry);
+    }
+    content.slides[slide.id] = entry;
+    added.push(slide.id);
+  }
+  if (added.length) writeDeckContent(document, content);
+  return added;
 }
 
 /**

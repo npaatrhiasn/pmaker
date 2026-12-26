@@ -59,7 +59,7 @@ import { ClaudeStopError } from "../adapters/ai/claude-api-generator";
 import { EditBlockError, hasEditBlocks, resolveSlideAnswer } from "../features/ai-prompt/edit-blocks";
 import type { AiSlideRequest } from "../features/ai-prompt/ai-prompt-dialog";
 import type { AiTaskContext } from "../features/three-step/creation-host";
-import { readSlideHtml } from "../features/three-step/creation-workflow";
+import { readSlideHtml, trackUntrackedSlides } from "../features/three-step/creation-workflow";
 import { measureSlideIssues } from "../features/three-step/slide-check";
 import { applyBlockArrangement, checkBlockOnlyChange, findSlideBlock, readContainerStyles, type InnerElement } from "../features/slide-blocks/block-edit";
 import { applyMotion, readMotionChange } from "../features/slide-blocks/block-motion";
@@ -2077,10 +2077,10 @@ export function mountApp(root: HTMLElement): void {
   const startBlankPresentation = (trigger: HTMLElement, then?: () => void): void => {
     if (!support.supported || !confirmDiscard()) return;
 
-    openNewPresentationDialog(appShell, (title, theme) => {
+    openNewPresentationDialog(appShell, (title, theme, language) => {
       session = {
         document: createEmptyPmakerDocument(title, {
-          language: getLanguage(),
+          language,
           chapterTitle: t("Chapter 1"),
           slideTitle: t("Title slide"),
           eyebrow: t("01 / Introduction"),
@@ -2334,6 +2334,7 @@ export function mountApp(root: HTMLElement): void {
       {
         onCreateSlide: (chapterId) => {
           const slide = createSlide(session!.document, chapterId);
+          trackUntrackedSlides(session!.document, session!.document.manifest.language || getLanguage());
           markDirty();
           renderExplorer();
           selectSlide(slide.id);
@@ -2421,6 +2422,7 @@ export function mountApp(root: HTMLElement): void {
         onDuplicateSlide: (slideId) => {
           try {
             const duplicate = duplicateSlide(session!.document, slideId);
+            trackUntrackedSlides(session!.document, session!.document.manifest.language || getLanguage(), { [duplicate.id]: slideId });
             markDirty();
             renderExplorer();
             selectSlide(duplicate.id);
@@ -2856,6 +2858,12 @@ export function mountApp(root: HTMLElement): void {
       }
 
       updatePreviewNavigation();
+      return;
+    }
+
+    // Ctrl+S pressed while the slide had the focus: same as in the editor.
+    if (request["type"] === "pmaker:save") {
+      void saveDocument();
       return;
     }
 

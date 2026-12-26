@@ -128,7 +128,20 @@
     });
     for (var i = 0; i < all.length; i += 1) if (paints(all[i]) && opacityOf(all[i]) >= 0.2) return all[i];
     // An empty spot of a block selects the block, except in a scene laid over the slide.
-    return all.filter(function (element) { return !/^anim-/.test(blockOf(element).getAttribute('data-pm-block')); })[0] || null;
+    // Only where its content is: the spot a part was moved away from is empty, not the block.
+    return all.filter(function (element) {
+      return !/^anim-/.test(blockOf(element).getAttribute('data-pm-block')) && holdsPoint(element, x, y);
+    })[0] || null;
+  }
+  /** Whether (x, y) falls within the box of what `element` holds now (its children where they are drawn). */
+  function holdsPoint(element, x, y) {
+    var box = null;
+    for (var i = 0; i < element.children.length; i += 1) {
+      var r = element.children[i].getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      box = box ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) } : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    }
+    return !box || (x >= box.left - 8 && x <= box.right + 8 && y >= box.top - 8 && y <= box.bottom + 8);
   }
   /** The direct part of a container that holds `hit`, looking through full-size layers and single wrappers. */
   function partOf(container, hit) {

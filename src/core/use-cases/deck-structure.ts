@@ -193,6 +193,12 @@ function createId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
+/** Whether a slide still has the placeholder page of a new slide (whatever its title). */
+export function isBlankSlideHtml(html: string): boolean {
+  const strip = (value: string): string => value.replace(/<title>[\s\S]*?<\/title>/, "").trim();
+  return strip(html) === strip(createSlideHtml(""));
+}
+
 function createSlideHtml(title: string): string {
   return `<!doctype html>
 <html lang="en">
